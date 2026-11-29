@@ -397,6 +397,7 @@ rlt.setManualLinks(manualLinks);
 let manualClasses = settings.get("manualClasses") || {};
 rlt.setManualClasses(manualClasses);
 let sessionNames = [];
+let nameMatcher = null; // casador nome-do-jogo -> piloto do RLT, para o servidor dizer o mesmo nome da overlay
 let linkStatus = { season: null, unmatched: [], ignored: [], linked: [], free: [] };
 
 // ---- RLT so em sessao da liga (regra em server/rltGate.js) ----
@@ -452,6 +453,7 @@ function updateLinkStatus() {
   const cfg = rlt.getOverlayPayload();
   if (!cfg) {
     linkStatus = { season: null, unmatched: [], ignored: [], linked: [], free: [] };
+    nameMatcher = null;
     rlt.setFastRefresh(false);
     refreshRltLive();
     return;
@@ -460,6 +462,7 @@ function updateLinkStatus() {
     explicitMap: Object.assign({}, ingameMapFromConfig(), cfg.manualLinks || {}),
   });
   matcher.prime(sessionNames);
+  nameMatcher = matcher;
   const st = matcher.status();
   const label = (d) => d.displayName || d.driverName || `${d.firstName || ""} ${d.lastName || ""}`.trim();
   linkStatus = {
@@ -780,6 +783,53 @@ app.post("/api/engineer", (req, res) => {
   res.json(engineerPayload());
 });
 app.get("/api/engineer/voices", async (req, res) => res.json({ ok: true, voices: await speech.listVoices(), current: speech.voice() }));
+// ---- comentarista da transmissao (server/commentator.js) ----
+// O nome que ele fala e o que a overlay mostra: LLGNames.displayName com o mesmo casador do RLT.
+const commentator = require("./commentator").createCommentator({
+  config: settings.get("commentator") || {},
+  settings,
+  nameOf: (entry) => LLGNames.displayName(entry, nameMatcher ? nameMatcher.lookup(entry.name || "") : null),
+  say: (text) => speech.say(text, false), // sem chave ou sem internet: a voz do Windows
+});
+// o painel mostra a ultima fala no botao da tela Transmitir; avisa quando chamam (atalho ou botao)
+function broadcastCommentator(extra) {
+  wss.broadcast({ type: "commentator", data: Object.assign({ hotkey: commentator.config().hotkey }, extra || {}) });
+}
+// chamar o comentarista: fala uma vez (atalho do hotkeys.ps1 ou o botao do painel)
+function callCommentator() {
+  const r = commentator.call();
+  broadcastCommentator({ called: r });
+  return r;
+}
+function commentatorPayload() {
+  return Object.assign({ ok: true, config: commentator.config(), voices: commentator.voices() }, commentator.status());
+}
+app.get("/api/commentator", (req, res) => res.json(commentatorPayload()));
+app.post("/api/commentator", (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+  const body = req.body || {};
+  commentator.configure(body);
+  if (typeof body.key === "string" && body.key.trim()) commentator.setKey(body.key);
+  if (body.clearKey) commentator.clearKey();
+  settings.set("commentator", commentator.config());
+  broadcastCommentator();
+  res.json(commentatorPayload());
+});
+// o hotkeys.ps1 le daqui o atalho escolhido no painel
+app.get("/api/commentator/hotkey", (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false });
+  res.json(commentator.config().hotkey);
+});
+app.post("/api/commentator/call", (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+  res.json(Object.assign({}, callCommentator(), commentatorPayload()));
+});
+app.post("/api/commentator/test", async (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+  const r = await commentator.test();
+  res.json(Object.assign({}, r, commentatorPayload(), { ok: r.ok !== false || !!r.fallback }));
+});
+
 app.post("/api/engineer/test", (req, res) => {
   if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
   const key = String((req.body && req.body.key) || "volta_melhor");
@@ -1011,6 +1061,11 @@ app.post("/command", (req, res) => {
   if (name === "race.reset") {
     resetRace();
     return res.json({ ok: true });
+  }
+  // o atalho do comentarista (hotkeys.ps1, tecla escolhida no painel): fala uma vez
+  if (name === "commentator.call") {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+    return res.json(callCommentator());
   }
   res.status(404).json({ ok: false });
 });
@@ -1301,37 +1356,16 @@ app.post("/api/rlt/clear", (req, res) => {
 //
 // Varias fontes ficam ligadas ao mesmo tempo: os listeners do AMS2 e do LMU
 // (pela ponte TCP) e o cliente do ACC (direto, pela API de transmissao do jogo).
-// O jogo que esta numa sessao (manda carros) e o "ativo". As outras fontes,
-// que so mandam listas vazias, sao ignoradas para as overlays nao piscarem.
+// A fonte que esta numa sessao (manda carros) e a "ativa"; as outras sao ignoradas
+// para as overlays nao piscarem. Fonte = jogo + conexao (server/sourceGate.js): duas
+// conexoes do mesmo jogo (o jogo aberto e o tools/replay-sessao.js) nao se misturam.
 const GAME_NAMES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
-let activeGame = null;
-let activeGameSeenAt = 0;
-let activeGameCarsAt = 0; // ultima vez que o jogo ativo mandou carros
-const ACTIVE_GAME_TIMEOUT_MS = 3000;
-
-function acceptPayload(payload) {
-  const game = (payload && payload.game) || "ams2";
-  const cars = payload && Array.isArray(payload.standings) ? payload.standings.length : 0;
-  const now = Date.now();
-  // Outro jogo so toma o lugar do ativo quando o ativo para de mandar carros.
-  // Sem isso, dois jogos em sessao ao mesmo tempo fariam a tabela alternar
-  // entre os dois a cada atualizacao.
-  const activeIsBusy = activeGame !== null && now - activeGameCarsAt <= ACTIVE_GAME_TIMEOUT_MS;
-  if (game !== activeGame && activeIsBusy) return false;
-  if (game === activeGame && cars > 0) activeGameCarsAt = now;
-  if (cars > 0 || game === activeGame || now - activeGameSeenAt > ACTIVE_GAME_TIMEOUT_MS) {
-    if (game !== activeGame && cars > 0) activeGameCarsAt = now;
-    if (game !== activeGame) console.log(`Recebendo dados de: ${GAME_NAMES[game] || game}`);
-    activeGame = game;
-    activeGameSeenAt = now;
-    return true;
-  }
-  return false;
-}
+const sourceGate = require("./sourceGate").createSourceGate({ names: GAME_NAMES, log: (m) => console.log(m) });
 
 // Caminho unico dos dados de qualquer jogo ate as overlays.
-function handleGamePayload(payload) {
-  if (!acceptPayload(payload)) return;
+// source: a conexao da ponte TCP; o ACC e o AC tem um cliente so cada e nao passam.
+function handleGamePayload(payload, source) {
+  if (!sourceGate.accept(payload, source)) return;
   // LMU: o carro em foco vem da API do jogo (funciona tambem como espectador)
   if (payload.game === "lmu") {
     lmuFocus.apply(payload);
@@ -1344,6 +1378,11 @@ function handleGamePayload(payload) {
     engineer.update(data); // engenheiro de pista e spotter do piloto (desligado por padrao)
   } catch (err) {
     console.error("Engenheiro:", err.message);
+  }
+  try {
+    commentator.update(data); // comentarista da transmissao: acompanha; so fala quando chamado
+  } catch (err) {
+    console.error("Comentarista:", err.message);
   }
   noteSessionNames(data && data.standings);
   noteGameSession(data); // RLT so em sessao da liga
@@ -1399,7 +1438,9 @@ if (require.main === module) {
   });
 }
 
-startTcpBridge(BRIDGE_PORT, (buffer) => {
+// a conexao caiu: outra fonte do mesmo jogo pode assumir na hora
+const onBridgeClose = (source) => sourceGate.drop(source);
+startTcpBridge(BRIDGE_PORT, (buffer, source) => {
   try {
     const payload = JSON.parse(buffer.toString("utf8"));
     // telemetria do carro do piloto entre dois pacotes completos (~30x por segundo): vai direto
@@ -1418,11 +1459,11 @@ startTcpBridge(BRIDGE_PORT, (buffer) => {
       acClient.setStatus(payload.acStatus);
       return;
     }
-    handleGamePayload(payload);
+    handleGamePayload(payload, source);
   } catch (err) {
     console.error("Erro ao interpretar dados da bridge:", err.message);
   }
-});
+}, onBridgeClose);
 
 // OBS: conexao opcional via obs-websocket (comandos obs.setScene,
 // obs.startRecord e obs.stopRecord pelo WebSocket). O painel nao tem mais
@@ -1502,7 +1543,7 @@ if (alternate.enabled) restartAlternate();
 // com o modo de edicao; so tocam sem jogo mandando carros.
 const pilotDemo = require("./demo").createDemo({
   broadcast: (msg) => wss.broadcast(msg),
-  isLive: () => Date.now() - activeGameCarsAt <= ACTIVE_GAME_TIMEOUT_MS,
+  isLive: () => sourceGate.isLive(),
 });
 function setPilotDemo(on) {
   pilotDemo.setActive(!!on);

@@ -82,16 +82,8 @@ try {
 } catch (_) {}
 
 function rltDisplayName(entry) {
-  const fallback = (entry && entry.name) || "";
-  const info = rltLookup(entry);
-  if (!info) return fallback;
-  if (info.firstName && info.lastName) {
-    const full = `${info.firstName} ${info.lastName}`.trim();
-    if (full) return full;
-  }
-  if (info.displayName && String(info.displayName).trim()) return info.displayName;
-  if (info.inGameName && String(info.inGameName).trim()) return info.inGameName;
-  return fallback;
+  // a mesma regra do comentarista (shared/names.js, displayName)
+  return LLGNames.displayName(entry, rltLookup(entry));
 }
 
 // ---- foto do piloto (shared/avatars.js) ----

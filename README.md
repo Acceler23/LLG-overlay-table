@@ -428,6 +428,7 @@ para página, coluna e destaque.
 - `,` e `.` trocam a coluna da direita: Intervalo / Gap líder / Última volta / Melhor volta / Posições / Paradas / Stint / VMax.
 - `[` e `]` trocam a página: **Geral**, **Multiclasse** e a classe do piloto em foco.
 - `p` liga/desliga o destaque do piloto em foco (o jogo não diferencia pilotar de espectar, só qual carro a câmera está olhando).
+- O atalho do **comentarista** (padrão `Ctrl+Alt+C`, escolhido em Ajustes › Transmissão) chama o comentarista: ele fala uma vez sobre a sessão no ar (treino, classificação ou corrida). Também é o botão Comentarista da tela Transmitir. Vale com o jogo em foco, com o `hotkeys.ps1` aberto. Chave de API e voz ficam no mesmo lugar.
 - `0` alterna entre a tabela de tempos e a tela de **pontuação** do campeonato (colunas: Pts / Pts proj. / Gap líder).
 - `9` liga e desliga a página de **disputas**, só em corrida: os carros que
   ficam pelo menos 5 s com menos de 0,6 s de intervalo para o da frente são

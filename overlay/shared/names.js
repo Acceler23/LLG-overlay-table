@@ -358,7 +358,62 @@
     return { prime, lookup, status };
   }
 
+  // O nome que a overlay mostra para um carro: o do piloto do RLT quando o carro foi casado
+  // (nome + sobrenome, senao o apelido do perfil), senao o nome cru do jogo. Uma regra so,
+  // usada pela tabela, pelo driver card e pelo comentarista, para os tres dizerem o mesmo nome.
+  // info = resultado de matcher.lookup(entry.name), ou null.
+  function displayName(entry, info) {
+    const fallback = (entry && entry.name) || "";
+    if (!info) return fallback;
+    if (info.firstName && info.lastName) {
+      const full = `${info.firstName} ${info.lastName}`.trim();
+      if (full) return full;
+    }
+    if (info.displayName && String(info.displayName).trim()) return info.displayName;
+    if (info.inGameName && String(info.inGameName).trim()) return info.inGameName;
+    if (info.driverName && String(info.driverName).trim()) return info.driverName;
+    return fallback;
+  }
+
+  // O mesmo nome como a voz deve falar: sem etiquetas ("[PSR]", "(AM)"), sem o codigo da conta
+  // do LMU ("#1005"), sem prefixo de equipe ("HRE_"), sem numeros colados e sem MAIUSCULAS
+  // (a voz soletra). Sem nada que sobre, o nome cru.
+  function spokenName(raw) {
+    const base = String(raw || "")
+      .replace(/\s*#\d+\s*$/, "")
+      .replace(/[​-‍﻿­]/g, "");
+    let noTags = "";
+    let depth = 0;
+    for (const c of base) {
+      if ("[({<".includes(c)) depth++;
+      else if ("])}>".includes(c)) depth = Math.max(0, depth - 1);
+      else if (depth === 0) noTags += c;
+    }
+    let s = noTags.trim();
+    const sep = s.search(/[_|-]/);
+    if (sep >= 0) {
+      const sigla = s.slice(0, sep);
+      const resto = s.slice(sep + 1).trim();
+      if (sigla.length >= 2 && sigla.length <= 5 && /^[A-Z0-9]+$/.test(sigla) && /\p{L}/u.test(resto)) s = resto;
+    }
+    const words = s
+      .replace(/([a-zà-ÿ])([A-ZÀ-Þ])/g, "$1 $2")
+      .replace(/[^\p{L}\p{N}']/gu, " ")
+      .split(/\s+/)
+      .map((p) => {
+        if ((p.match(/\p{L}/gu) || []).length >= 3) p = p.replace(/\d+$/, "");
+        if (!p || !/\p{L}/u.test(p)) return null;
+        const letters = p.match(/\p{L}/gu) || [];
+        if (letters.every((c) => c === c.toUpperCase() && c !== c.toLowerCase()) && [...p].length > 3) return p[0].toUpperCase() + p.slice(1).toLowerCase();
+        return p;
+      })
+      .filter(Boolean);
+    return words.length ? words.join(" ") : String(raw || "").trim();
+  }
+
   return {
+    displayName,
+    spokenName,
     normalizeName,
     nameCandidates,
     nameSimilarity,

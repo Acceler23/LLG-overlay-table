@@ -9,8 +9,12 @@ const net = require("net");
 
 const MAX_MESSAGE_BYTES = 4 * 1024 * 1024; // um ciclo completo tem ~40 KB
 
-function startTcpBridge(port, onPacket) {
+// onPacket(msg, source): source identifica a conexao ("bridge:N"), para o servidor
+// separar dois programas que mandam o mesmo jogo. onClose(source): a conexao caiu.
+function startTcpBridge(port, onPacket, onClose) {
+  let nextId = 0;
   const server = net.createServer((socket) => {
+    const source = `bridge:${++nextId}`;
     console.log("Bridge (PowerShell) conectada");
     let buffer = Buffer.alloc(0);
 
@@ -30,11 +34,14 @@ function startTcpBridge(port, onPacket) {
         if (buffer.length < 4 + msgLen) break; // ainda falta parte do pacote
         const msg = buffer.subarray(4, 4 + msgLen);
         buffer = buffer.subarray(4 + msgLen);
-        onPacket(msg);
+        onPacket(msg, source);
       }
     });
 
-    socket.on("close", () => console.log("Bridge (PowerShell) desconectada"));
+    socket.on("close", () => {
+      console.log("Bridge (PowerShell) desconectada");
+      if (onClose) onClose(source);
+    });
     socket.on("error", (err) => console.error("Erro na conexao da bridge:", err.message));
   });
 

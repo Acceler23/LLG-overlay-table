@@ -61,8 +61,8 @@ function drawCircle(now) {
   const R = c - 8;
   ctx.clearRect(0, 0, SIZE, SIZE);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255,255,255,0.18)";
-  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.strokeStyle = "rgba(0,197,253,0.35)"; // aneis e eixos no ciano das overlays da liga
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
   ctx.font = "10px 'Segoe UI', Arial, sans-serif";
   ctx.textAlign = "left";
   for (let g = 1; g <= MAX_G; g++) {
@@ -103,7 +103,7 @@ function drawCircle(now) {
   for (let i = 1; i < trail.length; i++) {
     const a = point(trail[i - 1]);
     const b = point(trail[i]);
-    ctx.strokeStyle = `rgba(255,255,255,${(0.55 * (1 - (now - trail[i].t) / TRAIL_MS)).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(0,197,253,${(0.8 * (1 - (now - trail[i].t) / TRAIL_MS)).toFixed(3)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
@@ -114,7 +114,7 @@ function drawCircle(now) {
   if (last && now - latestAt <= STALE_MS) {
     const [x, y] = point(last);
     // verde acelerando, vermelho freando, branco quando so esta em curva
-    ctx.fillStyle = Math.abs(last.long) < DEAD_ZONE_G ? "#f2f4f8" : last.long > 0 ? "#3ddc84" : "#ff5a5a";
+    ctx.fillStyle = Math.abs(last.long) < DEAD_ZONE_G ? "#f2f4f8" : last.long > 0 ? "#3fe06f" : "#ff5a4d";
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.beginPath();

@@ -9,12 +9,14 @@ html, body {
 
 body.hidden #card { display: none; }
 
+/* cores das outras overlays da liga (tabela, driver card): azul, faixas #0a2d52, borda ciano */
 #card {
   width: 300px;
   padding: 10px 12px 10px;
-  border-radius: 6px;
-  background: rgba(10, 14, 22, calc(0.86 * var(--llg-bg, 1)));
-  box-shadow: 0 4px 18px rgba(0, 0, 0, calc(0.45 * var(--llg-bg, 1)));
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(14, 58, 102, calc(0.95 * var(--llg-bg, 1)));
+  border: 2px solid rgba(0, 197, 253, var(--llg-bg, 1));
   transition: opacity 0.3s;
 }
 
@@ -25,15 +27,18 @@ body.hidden #card { display: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin: -10px -12px 8px;
+  padding: 6px 10px;
+  background: rgba(10, 45, 82, var(--llg-bg, 1));
+  border-bottom: 2px solid #00c5fd;
 }
 
 .pos {
   min-width: 34px;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #fff;
-  color: #0a0e16;
+  background: #0b5ed7;
+  color: #fff;
   font-weight: 800;
   font-size: 16px;
   text-align: center;
@@ -55,15 +60,18 @@ body.hidden #card { display: none; }
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(0, 197, 253, 0.18);
+  border: 1px solid rgba(0, 197, 253, 0.55);
 }
-.badge.telemetry { background: #1e8f4e; }
+.badge.telemetry { background: #1fa84a; border-color: #3fe06f; }
 
 canvas {
   display: block;
   width: 240px;
   height: 240px;
   margin: 0 auto;
+  border-radius: 50%;
+  background: rgba(6, 29, 56, var(--llg-bg, 1));
 }
 
 /* luzes de acelerador e freio; a barra dentro mostra quanto do pedal */
@@ -78,8 +86,8 @@ canvas {
   height: 26px;
   border-radius: 4px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 29, 56, var(--llg-bg, 1));
+  border: 1px solid rgba(255, 255, 255, 0.25);
   transition: box-shadow 0.08s, border-color 0.08s;
 }
 .light .fill {
@@ -99,10 +107,11 @@ canvas {
   opacity: 0.45;
 }
 .light.on .txt { opacity: 1; }
-.light.thr .fill { background: #1fbf6a; }
-.light.brk .fill { background: #e53935; }
-.light.thr.on { border-color: #3ddc84; box-shadow: 0 0 10px rgba(61, 220, 132, 0.7); }
-.light.brk.on { border-color: #ff5a5a; box-shadow: 0 0 10px rgba(255, 90, 90, 0.75); }
+/* o mesmo verde e vermelho dos pedais do driver card */
+.light.thr .fill { background: linear-gradient(#3fe06f, #1fa84a); }
+.light.brk .fill { background: linear-gradient(#ff5a4d, #d32a22); }
+.light.thr.on { border-color: #3fe06f; box-shadow: 0 0 10px rgba(63, 224, 111, 0.7); }
+.light.brk.on { border-color: #ff5a4d; box-shadow: 0 0 10px rgba(255, 90, 77, 0.75); }
 /* deduzidas (sem pedal do jogo): so acende ou apaga, sem a barra parcial */
 .pedals.estimated .light.on .fill { width: 100% !important; }
 
@@ -111,6 +120,9 @@ canvas {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   margin-top: 8px;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: rgba(10, 45, 82, var(--llg-bg, 1));
   text-align: center;
 }
 
@@ -118,8 +130,8 @@ canvas {
 .lbl { font-size: 9px; font-weight: 700; letter-spacing: 0.6px; opacity: 0.65; }
 .num { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .side { min-height: 12px; font-size: 10px; font-weight: 600; opacity: 0.8; }
-.num.brake { color: #ff5a5a; }
-.num.accel { color: #3ddc84; }
+.num.brake { color: #ff5a4d; }
+.num.accel { color: #3fe06f; }
 
 .peaks, .laps {
   margin-top: 6px;

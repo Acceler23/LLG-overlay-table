@@ -174,6 +174,9 @@
           <button class="tile" onclick="send('overlay.toggleBattles')"><span class="k">9</span><span class="t">Disputas</span><span class="s">Carros colados</span></button>
           <button class="tile" onclick="send('overlay.toggleStandings')"><span class="k">0</span><span class="t">Pontos</span><span class="s">Campeonato</span></button>
         </div>
+        <div class="tiles cols-4" style="margin-top:14px">
+          <button class="tile" id="tileCom" onclick="comChamar()" title="Chama o comentarista: ele fala uma vez sobre a sessão. O atalho global é escolhido em Ajustes › Transmissão."><span class="k" id="tileComKey">Ctrl Alt C</span><span class="t">Comentarista</span><span class="s" id="tileComState">chamar</span></button>
+        </div>
         <div class="tiles cols-6" style="margin-top:14px">
           <button class="tile small" onclick="send('overlay.rotateNext')" oncontextmenu="send('overlay.rotatePrev');return false" title="Vira a parte da tabela que roda (depois do 10º). Clique: próxima · botão direito: anterior"><span class="k">- =</span><span class="t">Rodízio</span><span class="s" id="tileRotState">automático</span></button>
           <button class="tile small" onclick="send('overlay.toggleHighlight')"><span class="k">P</span><span class="t">Destaque</span></button>
@@ -309,6 +312,7 @@
           <div class="pane" data-cat="transmissao">
             <div class="jump">
               <button onclick="pular('aj-obs')">OBS</button>
+              <button onclick="pular('aj-comentarista')">Comentarista</button>
               <button onclick="pular('aj-tabela')">Tabela</button>
               <button onclick="pular('aj-visual')">Visual</button>
               <button onclick="pular('aj-fotos')">Fotos e logos</button>
@@ -324,6 +328,21 @@
                 <a href="/panel/previa.html" target="_blank"><button class="btn" type="button">Ver prévia da transmissão</button></a>
               </div>
               <div class="muted" id="obsAjStatus"></div>
+            </div>
+
+            <div class="card" id="aj-comentarista">
+              <h3>Comentarista</h3>
+              <p class="lead">Fala só quando é chamado, uma fala por chamada: se apresenta como Cubic Race Coach, conta o momento (o que aconteceu nos últimos 5 segundos, ou o resumo da sessão) e, se houver, o que pesou nos últimos 90 segundos: ritmo, boxes e abandonos. No treino e na classificação: quem lidera, as diferenças, quem melhorou a volta e o tempo que falta. Na corrida: disputas, ultrapassagens, líder novo, boxes e quem pode surpreender. Usa só os números da pista e nunca crava quem vai ganhar uma disputa. Sem chave, fala com a voz do Windows.</p>
+              <div class="row"><span class="lbl">Atalho para chamar</span><span class="val" id="comHotkey">Ctrl + Alt + C</span><button class="btn" id="comHotkeyRec" type="button">Gravar</button></div>
+              <div class="muted" id="comHotkeyNote">Funciona com o jogo em foco. Clique em Gravar e aperte a combinação; Esc cancela.</div>
+              <div class="row"><span class="lbl">Chave de API</span><input id="comKey" type="password" autocomplete="off" spellcheck="false" placeholder="Cole a chave aqui" /><button class="btn" id="comKeySave" type="button">Salvar</button><button class="btn" id="comKeyClear" type="button">Apagar</button></div>
+              <div class="muted" id="comKeyState"></div>
+              <p class="lead">A chave melhora a voz e deixa as frases mais variadas. Com ela, os fatos da corrida e o texto falado, que inclui os nomes dos pilotos, são enviados a um serviço externo de IA. A chave fica só neste computador. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Como criar a chave</a></p>
+              <div class="row"><span class="lbl">Voz</span><select data-com="voice" id="comVoice"></select></div>
+              <div class="row"><span class="lbl">Volume</span><input type="range" min="0" max="100" step="5" data-com="volume" /><span class="val" id="comVolVal"></span></div>
+              <div class="row wrap"><span class="lbl">Como falar certos nomes</span><textarea id="comPron" rows="3" spellcheck="false" placeholder="Um por linha: Nome na tabela = como falar"></textarea></div>
+              <div class="row wrap"><button class="btn primary" id="comTest" type="button">Testar a voz</button></div>
+              <div class="muted" id="comStatus"></div>
             </div>
 
             <div class="card" id="aj-tabela">
