@@ -247,6 +247,16 @@
         } catch (_) {}
         return;
       }
+      // comentarista: atalho mudou ou alguem chamou (atalho do teclado ou botao)
+      if (head.includes('"commentator"')) {
+        try {
+          const d = JSON.parse(ev.data).data || {};
+          if (com && d.hotkey) com.config.hotkey = d.hotkey;
+          if (d.hotkey) marcarAtalho(d.hotkey);
+          if (d.called) marcarChamada(d.called);
+        } catch (_) {}
+        return;
+      }
       if (!head.includes('"standings"') || Date.now() - ultimoDado < 900) return; // o topo so precisa de 1x por segundo
       try {
         const d = JSON.parse(ev.data).data || {};
@@ -485,6 +495,169 @@
       vozesCarregadas = false;
     }
   }
+
+  // ================================================================ comentarista da transmissao
+  let com = null;
+
+  function pronParaTexto(p) {
+    return Object.entries(p || {})
+      .map(([k, v]) => k + " = " + v)
+      .join("\n");
+  }
+
+  function textoParaPron(t) {
+    const p = {};
+    String(t || "")
+      .split(/\r?\n/)
+      .forEach((l) => {
+        const i = l.indexOf("=");
+        if (i > 0 && l.slice(0, i).trim() && l.slice(i + 1).trim()) p[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+      });
+    return p;
+  }
+
+  function renderComentarista() {
+    if (!com) return;
+    const c = com.config;
+    document.querySelectorAll("[data-com]").forEach((el) => {
+      if (document.activeElement === el) return;
+      const v = c[el.dataset.com];
+      if (el.type === "checkbox") el.checked = !!v;
+      else el.value = v == null ? "" : v;
+    });
+    const sel = $("comVoice");
+    if (sel && !sel.options.length) {
+      (com.voices || []).forEach((v) => {
+        const o = document.createElement("option");
+        o.value = v.id;
+        o.textContent = v.name + " · " + v.desc;
+        sel.appendChild(o);
+      });
+      sel.value = c.voice;
+    }
+    $("comVolVal").textContent = c.volume + "%";
+    if (document.activeElement !== $("comPron")) $("comPron").value = pronParaTexto(c.pron);
+    $("comKeyState").textContent = com.hasKey
+      ? "Chave salva neste computador (termina em " + com.keyTail + ")" + (com.keyFromEnv ? ", vinda da variável de ambiente" : "") + "."
+      : "Sem chave: fala com a voz do Windows.";
+    $("comKeyClear").disabled = !com.hasKey || com.keyFromEnv;
+    $("comStatus").textContent = com.lastError ? "Último erro: " + com.lastError : "";
+    marcarAtalho(c.hotkey);
+  }
+
+  // o botao da tela Transmitir chama o comentarista; o rotulo mostra o atalho escolhido
+  let gravandoAtalho = false; // gravando o atalho em Ajustes
+  const VK_NOMES = { 8: "Backspace", 9: "Tab", 13: "Enter", 19: "Pause", 20: "Caps Lock", 27: "Esc", 32: "Espaço", 33: "Page Up", 34: "Page Down", 35: "End", 36: "Home", 37: "←", 38: "↑", 39: "→", 40: "↓", 45: "Insert", 46: "Delete", 106: "Num *", 107: "Num +", 109: "Num -", 110: "Num ,", 111: "Num /", 144: "Num Lock", 145: "Scroll Lock" };
+  function nomeTecla(vk) {
+    if ((vk >= 65 && vk <= 90) || (vk >= 48 && vk <= 57)) return String.fromCharCode(vk);
+    if (vk >= 96 && vk <= 105) return "Num " + (vk - 96);
+    if (vk >= 112 && vk <= 135) return "F" + (vk - 111);
+    return VK_NOMES[vk] || "Tecla " + vk;
+  }
+  function nomeAtalho(h) {
+    if (!h || !h.vk) return "";
+    return [h.ctrl && "Ctrl", h.alt && "Alt", h.shift && "Shift", nomeTecla(h.vk)].filter(Boolean).join(" + ");
+  }
+  // teclas que as overlays ja usam sozinhas (hotkeys.ps1)
+  const TECLAS_OVERLAY = [188, 190, 219, 221, 80, 48, 56, 57, 96, 104, 105];
+  function marcarAtalho(h) {
+    const nome = nomeAtalho(h);
+    if ($("tileComKey")) $("tileComKey").textContent = nome.replace(/ \+ /g, " ");
+    if ($("comHotkey") && !gravandoAtalho) $("comHotkey").textContent = nome;
+    if ($("comHotkeyNote") && !gravandoAtalho) {
+      const solto = h && !h.ctrl && !h.alt;
+      $("comHotkeyNote").textContent = solto
+        ? "Sem Ctrl ou Alt, a tecla chama o comentarista sempre que for apertada, até digitando em outra janela." +
+          (TECLAS_OVERLAY.includes(h.vk) && !h.shift ? " Ela também é um atalho das overlays: o comentarista tem prioridade." : "")
+        : "Funciona com o jogo em foco. Clique em Gravar e aperte a combinação; Esc cancela.";
+    }
+  }
+  function marcarChamada(r) {
+    const s = $("tileComState");
+    if (!s || !r) return;
+    s.textContent = r.ok ? "falando…" : r.error || "não deu";
+    clearTimeout(marcarChamada.t);
+    marcarChamada.t = setTimeout(() => (s.textContent = "chamar"), r.ok ? 6000 : 4000);
+  }
+
+  window.comChamar = async function () {
+    try {
+      const r = await api("POST", "/api/commentator/call", {});
+      marcarChamada(r);
+      com = r;
+      renderComentarista();
+    } catch (err) {
+      marcarChamada({ ok: false, error: err.message });
+    }
+  };
+
+  // gravar o atalho: a proxima tecla apertada (com Ctrl/Alt/Shift) vira o atalho; Esc cancela
+  function gravarAtalho() {
+    if (gravandoAtalho) return;
+    gravandoAtalho = true;
+    $("comHotkeyRec").textContent = "Aperte as teclas…";
+    $("comHotkey").textContent = "…";
+    const fim = () => {
+      gravandoAtalho = false;
+      window.removeEventListener("keydown", onKey, true);
+      $("comHotkeyRec").textContent = "Gravar";
+      if (com) marcarAtalho(com.config.hotkey);
+    };
+    const onKey = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.keyCode === 27) return fim();
+      if ([16, 17, 18, 91, 92, 225].includes(e.keyCode)) return; // so o modificador: espera a tecla
+      const h = { vk: e.keyCode, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey };
+      fim();
+      salvarComentarista({ hotkey: h });
+    };
+    window.addEventListener("keydown", onKey, true);
+  }
+  if ($("comHotkeyRec")) $("comHotkeyRec").onclick = gravarAtalho;
+
+  async function carregarComentarista() {
+    try {
+      com = await api("GET", "/api/commentator");
+      renderComentarista();
+    } catch (_) {}
+  }
+
+  async function salvarComentarista(patch) {
+    try {
+      com = await api("POST", "/api/commentator", patch);
+      renderComentarista();
+    } catch (err) {
+      $("comStatus").textContent = "Não deu: " + err.message;
+    }
+  }
+
+  document.querySelectorAll("[data-com]").forEach((el) => {
+    el.addEventListener("change", () => salvarComentarista({ [el.dataset.com]: el.type === "checkbox" ? el.checked : el.type === "range" ? Number(el.value) : el.value }));
+    if (el.type === "range") el.addEventListener("input", () => ($("comVolVal").textContent = el.value + "%"));
+  });
+  if ($("comPron")) $("comPron").addEventListener("change", () => salvarComentarista({ pron: textoParaPron($("comPron").value) }));
+  if ($("comKeySave"))
+    $("comKeySave").onclick = async () => {
+      const k = $("comKey").value.trim();
+      if (!k) return;
+      await salvarComentarista({ key: k });
+      $("comKey").value = ""; // a chave nao fica na tela
+    };
+  if ($("comKeyClear")) $("comKeyClear").onclick = () => salvarComentarista({ clearKey: true });
+  if ($("comTest"))
+    $("comTest").onclick = async () => {
+      $("comStatus").textContent = "Falando…";
+      try {
+        com = await api("POST", "/api/commentator/test", {});
+        renderComentarista();
+        if (com.fallback) $("comStatus").textContent = "Falou com a voz do Windows" + (com.error ? " (" + com.error + ")" : "") + ".";
+        else $("comStatus").textContent = "Voz da chave funcionando.";
+      } catch (err) {
+        $("comStatus").textContent = "Não deu: " + err.message;
+      }
+    };
+  carregarComentarista();
 
   carregarEngenheiro();
 

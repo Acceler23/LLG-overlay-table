@@ -1,5 +1,7 @@
 # Hotkeys globais — funciona com o jogo em foco
 # , . = coluna | [ ] = pagina | P = destaque | 0 = standings | 8 = g-force | 9 = disputas
+# Comentarista da transmissao: fala uma vez quando chamado. A tecla e escolhida no painel
+# (Ajustes > Transmissao); padrao Ctrl+Alt+C. O script le a tecla do servidor a cada ~2 s.
 # Se o AMS2 estiver como Admin, rode este script tambem como Admin.
 
 # -ParentPid: PID do aplicativo que iniciou este script; se ele fechar, o
@@ -24,6 +26,9 @@ public class KbHook {
 
   public delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
   public static ConcurrentQueue<int> Queue = new ConcurrentQueue<int>();
+  // atalho do comentarista (codigo da tecla no Windows + modificadores); muda pelo painel
+  public static volatile int ComVk = 0x43;
+  public static volatile bool ComCtrl = true, ComAlt = true, ComShift = false;
 
   private static IntPtr _hook = IntPtr.Zero;
   private static HookProc _proc = HookCallback;
@@ -39,6 +44,7 @@ public class KbHook {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
   [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
   [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr layout);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
 
   // Caractere que a tecla produz no layout de teclado da janela em foco.
   // O codigo da tecla (VK) depende do layout: num teclado ABNT2 o VK que nos
@@ -82,6 +88,15 @@ public class KbHook {
       if (vk != _lastVk || (now - _lastTick) > 200) {
         _lastVk = vk;
         _lastTick = now;
+        // atalho do comentarista (codigo 1001). Pelo VK, nao pelo caractere: com Ctrl+Alt (ou AltGr)
+        // pressionado o layout nao devolve a letra. Os modificadores precisam bater exatamente.
+        bool ctrl = (GetAsyncKeyState(0x11) & 0x8000) != 0;
+        bool alt = (GetAsyncKeyState(0x12) & 0x8000) != 0;
+        bool shift = (GetAsyncKeyState(0x10) & 0x8000) != 0;
+        if (vk == ComVk && ctrl == ComCtrl && alt == ComAlt && shift == ComShift) {
+          Queue.Enqueue(1001);
+          return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
         // enfileira o caractere: , . [ ] P 0 9 (o 0 e o 9 do teclado numerico tambem valem)
         char c = vk == 0x60 ? '0' : vk == 0x68 ? '8' : vk == 0x69 ? '9' : KeyChar((uint)vk);
         if (c == ',' || c == '.' || c == '[' || c == ']' || c == 'P' || c == '0' || c == '8' || c == '9')
@@ -108,6 +123,24 @@ public class PumpForm : Form {
 }
 "@ -ReferencedAssemblies System.Windows.Forms
 
+# le o atalho do comentarista escolhido no painel
+function Update-ComHotkey {
+  try {
+    $req = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/api/commentator/hotkey")
+    $req.Timeout = 500
+    $r = $req.GetResponse()
+    $sr = New-Object System.IO.StreamReader($r.GetResponseStream())
+    $h = $sr.ReadToEnd() | ConvertFrom-Json
+    $sr.Close(); $r.Close()
+    if ($h.vk -gt 0) {
+      [KbHook]::ComVk = [int]$h.vk
+      [KbHook]::ComCtrl = [bool]$h.ctrl
+      [KbHook]::ComAlt = [bool]$h.alt
+      [KbHook]::ComShift = [bool]$h.shift
+    }
+  } catch { }
+}
+
 function Send-Cmd([string]$name) {
   try {
     $body = "{`"name`":`"$name`"}"
@@ -131,7 +164,8 @@ function Send-Cmd([string]$name) {
 
 try {
   [KbHook]::Start()
-  Write-Host "Hook OK. Teclas: , . [ ] P 0 8 9"
+  Update-ComHotkey
+  Write-Host "Hook OK. Teclas: , . [ ] P 0 8 9 e o atalho do comentarista (painel)"
   Write-Host "Se o jogo for Admin, rode este script como Admin."
   Write-Host "Feche a janela para sair."
 
@@ -140,8 +174,11 @@ try {
   $form.Timer.add_Tick({
     # a cada ~2 s confere se o aplicativo que nos iniciou continua aberto
     $script:parentCheck++
-    if ($ParentPid -gt 0 -and $script:parentCheck -ge 40) {
+    if ($script:parentCheck -ge 40) {
       $script:parentCheck = 0
+      Update-ComHotkey
+    }
+    if ($ParentPid -gt 0 -and $script:parentCheck -eq 0) {
       if (-not (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) {
         [System.Windows.Forms.Application]::Exit()
         return
@@ -158,6 +195,7 @@ try {
         48 { if (Send-Cmd "overlay.toggleStandings") { Write-Host "[0] standings" } }
         56 { if (Send-Cmd "overlay.toggleGForce") { Write-Host "[8] g-force" } }
         57 { if (Send-Cmd "overlay.toggleBattles") { Write-Host "[9] disputas" } }
+        1001 { if (Send-Cmd "commentator.call") { Write-Host "[atalho] comentarista chamado" } }
       }
     }
   })
