@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>Barra de classificação</title>
+  <link rel="stylesheet" href="ticker.css" />
+</head>
+<body class="no-session">
+  <!-- Barra no pe da tela: a classificacao geral andando da direita para a
+       esquerda em velocidade constante, sempre com o intervalo para o carro da
+       frente. ?speed=120 muda a velocidade (px por segundo, padrao 90). -->
+  <div id="tk">
+    <div class="tk-label">
+      <div class="tk-label-top">GERAL</div>
+      <div class="tk-label-sub">INTERVALO</div>
+    </div>
+    <div class="tk-window">
+      <div id="tkTrack" class="tk-track"></div>
+    </div>
+  </div>
+
+  <script src="shared/domguard.js"></script>
+  <script src="shared/names.js"></script>
+  <script src="shared/colors.js"></script>
+  <script src="shared/logos.js"></script>
+  <script src="shared/groups.js"></script>
+  <script src="shared/gaps.js"></script>
+  <script src="shared/framecap.js"></script>
+  <script src="shared/display.js"></script>
+  <script src="drivers-config.js"></script>
+  <script src="track-names.js"></script>
+  <script src="shared/livefeed.js"></script>
+  <script src="ticker.js"></script>
+</body>
+</html>

@@ -28,6 +28,12 @@ const SEPARADAS = [
   { id: "card", nome: "LLG Driver card", arq: "driver-card.html", w: 560, h: 210, x: 680, y: 850 },
   { id: "mapa", nome: "LLG Mapa", arq: "track-map.html", w: 420, h: 400, x: 1480, y: 20 },
   { id: "gforce", nome: "LLG G-force", arq: "g-force.html", w: 300, h: 420, x: 1600, y: 640 },
+  // letreiro dos lideres: no alto, no lugar da tabela; entra escondido (as duas
+  // juntas se sobrepoem) e e ligado pelo painel ou pelo olho do OBS
+  { id: "lideres", nome: "LLG Lideres", arq: "leaders-bar.html", w: 1300, h: 130, x: 310, y: 16, oculta: true },
+  // barra de classificacao no pe da tela, de ponta a ponta (em 1440p fica com
+  // 2560 px); escondida ao montar, porque passa por baixo do driver card
+  { id: "barra", nome: "LLG Barra", arq: "ticker.html", w: 1920, h: 48, x: 0, y: 1032, oculta: true },
 ];
 const UNICA = [{ id: "cena", nome: "LLG Cena", arq: "cena.html", w: 1920, h: 1080, x: 0, y: 0 }];
 
@@ -160,7 +166,7 @@ function createObsSetup(opts) {
         }
         done.push(`atualizada: ${f.nome}`);
       } else {
-        itemId = (await client.call("CreateInput", { sceneName: scene, inputName: f.nome, inputKind: "browser_source", inputSettings: settings, sceneItemEnabled: true })).sceneItemId;
+        itemId = (await client.call("CreateInput", { sceneName: scene, inputName: f.nome, inputKind: "browser_source", inputSettings: settings, sceneItemEnabled: !f.oculta })).sceneItemId;
         done.push(`criada: ${f.nome}`);
       }
       await client.call("SetSceneItemTransform", {
@@ -168,7 +174,8 @@ function createObsSetup(opts) {
         sceneItemId: itemId,
         sceneItemTransform: { positionX: f.x * esc, positionY: f.y * esc, scaleX: esc, scaleY: esc },
       });
-      await client.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: itemId, sceneItemEnabled: true });
+      // a que entra escondida fica como o transmissor deixou
+      if (!f.oculta) await client.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: itemId, sceneItemEnabled: true });
     }
     // overlays acima de tudo (a captura do jogo fica embaixo)
     const items = await sceneItems(client, scene);

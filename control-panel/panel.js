@@ -1197,6 +1197,10 @@ function fillLinks() {
   document.getElementById("linkTable").value = `${base}/overlay/timing-table.html`;
   document.getElementById("linkCard").value = `${base}/overlay/driver-card.html`;
   document.getElementById("linkMap").value = `${base}/overlay/track-map.html`;
+  const leaders = document.getElementById("linkLeaders"); // so no painel novo
+  if (leaders) leaders.value = `${base}/overlay/leaders-bar.html`;
+  const ticker = document.getElementById("linkTicker");
+  if (ticker) ticker.value = `${base}/overlay/ticker.html`;
   document.getElementById("linkDriver").value = `${base}/overlay/driver-table.html`;
   document.getElementById("linkTrackStats").value = `${base}/overlay/track-stats.html`;
   document.getElementById("linkFull").value = `${base}/overlay/full-timing.html`;

@@ -1,0 +1,143 @@
+/* Barra de classificacao (ticker.html). Desenhada em 1920 x 48 px (BASE_WIDTH
+   em ticker.js) e escalada para a largura da janela: no OBS em 1440p a fonte
+   fica com 2560 px de largura. Cores da liga, as mesmas da tabela. */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #fff;
+  overflow: hidden;
+}
+
+body.no-session #tk { opacity: 0; }
+
+#tk {
+  --league: #0b5ed7;
+  --navy: rgba(14, 58, 102, 0.94);
+  --navy-dark: #0a2d52;
+  --edge: #00c5fd;
+  --item-w: 460px; /* ITEM_W em ticker.js */
+  position: relative;
+  display: flex;
+  width: 1920px;
+  height: 46px;
+  background: var(--navy);
+  border-top: 2px solid var(--edge);
+  transition: opacity 0.4s;
+  overflow: hidden;
+}
+
+/* rotulo fixo a esquerda */
+.tk-label {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--league);
+  border-right: 2px solid var(--edge);
+  box-shadow: 6px 0 10px rgba(0, 0, 0, 0.45);
+  text-transform: uppercase;
+}
+
+.tk-label-top {
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  line-height: 1.05;
+}
+
+.tk-label-sub {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  opacity: 0.85;
+}
+
+.tk-window {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* os carros andam aqui dentro (transform no ticker.js) */
+.tk-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  display: flex;
+  will-change: transform;
+}
+
+.tk-item {
+  flex: none;
+  width: var(--item-w);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 34px 48px 1fr 36px 76px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 0 14px 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  border-right: 1px solid rgba(0, 197, 253, 0.35);
+}
+
+.tk-pos {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* numero do carro na cor da classe (sem numero: a sigla da classe) */
+.tk-num {
+  height: 26px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tk-name {
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-item.player .tk-name { color: #ffd34d; }
+
+.tk-logo {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tk-logo img {
+  max-width: 40px;
+  max-height: 26px;
+  object-fit: contain;
+}
+
+.tk-gap {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tk-gap.leader {
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: var(--edge);
+}

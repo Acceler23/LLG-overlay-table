@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>Líderes</title>
+  <link rel="stylesheet" href="leaders-bar.css" />
+</head>
+<body class="no-session">
+  <!-- Letreiro dos lideres: pista e volta a esquerda, e colunas de 4 pilotos
+       com o logo do carro e a diferenca para o lider (da classe). -->
+  <div id="lb">
+    <div class="lb-brand">
+      <div class="lb-track">
+        <div id="lbTrack" class="lb-track-name"></div>
+        <div id="lbStatus" class="lb-status"></div>
+      </div>
+      <div id="lbLeague" class="lb-league"></div>
+    </div>
+    <div id="lbCols" class="lb-cols"></div>
+  </div>
+
+  <script src="shared/domguard.js"></script>
+  <script src="shared/names.js"></script>
+  <script src="shared/colors.js"></script>
+  <script src="shared/logos.js"></script>
+  <script src="shared/groups.js"></script>
+  <script src="shared/gaps.js"></script>
+  <script src="shared/framecap.js"></script>
+  <script src="shared/display.js"></script>
+  <script src="shared/leadercols.js"></script>
+  <script src="drivers-config.js"></script>
+  <script src="track-names.js"></script>
+  <script src="shared/livefeed.js"></script>
+  <script src="leaders-bar.js"></script>
+</body>
+</html>

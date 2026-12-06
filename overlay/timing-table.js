@@ -1690,46 +1690,16 @@ function standingsRowsToShow(standings) {
   });
 }
 
-// Ordem da tela de pontuacao. Na corrida, a ordem e a da pista (posicao ao
-// vivo, na classe quando a pagina e por classe), e o numero da linha e essa
-// posicao. Depois vem quem abandonou (DNF), na ordem em que estava, marcado
-// DNF; por ultimo quem pontuou no campeonato mas nao esta nesta corrida, sem
-// numero. (Antes o DNF ia junto com esses e, com o grid cheio, caia na parte
-// da tabela que fica em rodizio: sumia da tela.) Fora da corrida, a ordem do
-// campeonato.
-function standingsOrder(list, classMode, standings) {
+// Ordem da tela de pontuacao: sempre a da classificacao recebida da API (na
+// classe quando a pagina e por classe), tambem durante a corrida; o numero da
+// linha e essa posicao. Na corrida, "Pts proj." mostra quem vai subir ou descer
+// (setas), sem reordenar. (Antes, na corrida, a ordem era a da pista.)
+function standingsOrder(list, classMode) {
   const champ = (r) => (classMode ? classStandingPos(r) : r.position || 999);
-  const inRace = isRaceSession() && standings && standings.length;
-  const live = inRace ? liveRacePosByDriver(standings, classMode) : null;
-  const out = inRace ? dnfOrderByDriver(standings) : null;
-  const racePos = new Map(list.map((r) => [r, live ? lookupLivePos(r, live) : null]));
-  const dnfPos = new Map(list.map((r) => [r, out && racePos.get(r) == null ? lookupLivePos(r, out) : null]));
-  // 0 correndo, 1 abandonou, 2 fora da corrida
-  const tier = (r) => (racePos.get(r) != null ? 0 : dnfPos.get(r) != null ? 1 : 2);
   return list
     .slice()
-    .sort((a, b) => {
-      if (inRace) {
-        const ta = tier(a);
-        const tb = tier(b);
-        if (ta !== tb) return ta - tb;
-        if (ta === 0 && racePos.get(a) !== racePos.get(b)) return racePos.get(a) - racePos.get(b);
-        if (ta === 1 && dnfPos.get(a) !== dnfPos.get(b)) return dnfPos.get(a) - dnfPos.get(b);
-      }
-      return champ(a) - champ(b);
-    })
-    .map((r) => ({ row: r, position: !inRace ? champ(r) : tier(r) === 0 ? racePos.get(r) : tier(r) === 1 ? "DNF" : "–" }));
-}
-
-// Quem abandonou, na ordem em que estava (a ultima posicao antes de sair), com
-// as mesmas chaves da posicao ao vivo
-function dnfOrderByDriver(standings) {
-  const map = new Map();
-  (standings || [])
-    .filter((e) => isDnf(e))
-    .sort((a, b) => (a._lastPos || a.position || 999) - (b._lastPos || b.position || 999))
-    .forEach((e, i) => setLivePos(map, e, i + 1));
-  return map;
+    .sort((a, b) => champ(a) - champ(b))
+    .map((r) => ({ row: r, position: champ(r) }));
 }
 
 function buildStandingsDisplayList(standings) {
@@ -1738,7 +1708,7 @@ function buildStandingsDisplayList(standings) {
   const mode = currentPageMode(standings);
 
   function asItems(list, classMode) {
-    const ordered = standingsOrder(list, classMode, standings).map((o) => ({
+    const ordered = standingsOrder(list, classMode).map((o) => ({
       type: "row",
       row: o.row,
       displayPosition: o.position,
@@ -1754,33 +1724,25 @@ function buildStandingsDisplayList(standings) {
       if (k === "—") return;
       (groups[k] = groups[k] || []).push(r);
     });
-    // ordem das classes: na corrida, a classe com o carro mais a frente primeiro;
-    // fora dela (ou empate), a ordem das classes na temporada (antes: alfabetica,
-    // e a Amador vinha acima da Pro)
+    // ordem das classes: a da temporada (antes: alfabetica, e a Amador vinha
+    // acima da Pro; e na corrida a classe com o carro mais a frente subia)
     const seasonOrder = (k) => {
       const i = ((rltConfig && rltConfig.classes) || []).findIndex((c) => c.uniqueName === k || c.name === k);
       return i < 0 ? 999 : i;
     };
-    const bestRacePos = (k) => {
-      if (!isRaceSession()) return 999;
-      const pos = (standings || []).filter((e) => !isDnf(e) && groupKey(e, standings) === k).map((e) => e.position || 999);
-      return pos.length ? Math.min(...pos) : 999;
-    };
     const classKeys = Object.keys(groups).sort((a, b) => {
       const na = (groups[a][0] && groups[a][0].className) || a;
       const nb = (groups[b][0] && groups[b][0].className) || b;
-      return bestRacePos(a) - bestRacePos(b) || seasonOrder(a) - seasonOrder(b) || String(na).localeCompare(String(nb));
+      return seasonOrder(a) - seasonOrder(b) || String(na).localeCompare(String(nb));
     });
     return paginateByClass(
       classKeys,
       groups,
       (list) =>
-        isRaceSession()
-          ? standingsOrder(list, true, standings).map((o) => ({ type: "row", row: o.row, displayPosition: o.position, classMode: true }))
-          : list
-              .slice()
-              .sort((a, b) => classStandingPos(a) - classStandingPos(b))
-              .map((r, i) => ({ type: "row", row: r, displayPosition: i + 1, classMode: true })),
+        list
+          .slice()
+          .sort((a, b) => classStandingPos(a) - classStandingPos(b))
+          .map((r, i) => ({ type: "row", row: r, displayPosition: i + 1, classMode: true })),
       (k) => ({ type: "header", label: k, title: groups[k][0].className || k, color: groups[k][0].color })
     );
   }
@@ -1818,43 +1780,40 @@ function renderStandings(standings) {
 
   const inRace = isRaceSession();
   const roundNow = LLGPoints.currentRound((rltConfig && rltConfig.events) || [], latestEvent, Date.now());
+  const projOf = (row, cm) => {
+    const base = cm ? Number(row.classPointsRaw != null ? row.classPointsRaw : row.pointsRaw) || 0 : Number(row.pointsRaw) || 0;
+    const racePos = lookupLivePos(row, liveMap);
+    const add = inRace && racePos ? racePointsForPos(racePos) : 0;
+    // com descarte, a conta e refeita etapa por etapa (overlay/shared/points.js)
+    const total = inRace ? LLGPoints.projectedTotal(row, add, roundNow, cm) : base;
+    return { base, add: total - base, total, racePos };
+  };
   const projected = new Map();
   displayList.forEach((item) => {
     if (item.type !== "row") return;
-    const base = item.classMode
-      ? Number(item.row.classPointsRaw != null ? item.row.classPointsRaw : item.row.pointsRaw) || 0
-      : Number(item.row.pointsRaw) || 0;
-    const racePos = lookupLivePos(item.row, liveMap);
-    const add = inRace && racePos ? racePointsForPos(racePos) : 0;
-    // com descarte, a conta e refeita etapa por etapa (overlay/shared/points.js)
-    const total = inRace ? LLGPoints.projectedTotal(item.row, add, roundNow, item.classMode) : base;
-    projected.set(item.row, { base, add: total - base, total, racePos });
+    projected.set(item.row, projOf(item.row, item.classMode));
   });
 
-  // ranking atual vs projetado por grupo
+  // ranking atual vs projetado por grupo, com TODOS os pilotos do campeonato
+  // (antes so os da tela: com o rodizio ou as vagas por classe, quem estava fora
+  // da pagina sumia da conta e as setas de posicao saiam erradas)
   const rankDelta = new Map();
   {
+    const cm = classMode;
     const groups = {};
-    displayList.forEach((item) => {
-      if (item.type !== "row") return;
-      const g = item.classMode ? item.row.classUniqueName || "—" : "_all";
-      (groups[g] = groups[g] || []).push(item);
+    standingsRowsToShow(standings).forEach((row) => {
+      const g = cm ? row.classUniqueName || row.className || "—" : "_all";
+      (groups[g] = groups[g] || []).push({ row, proj: projected.get(row) || projOf(row, cm) });
     });
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     Object.values(groups).forEach((items) => {
-      const score = (r, key) => {
-        const p = projected.get(r) || {};
-        const v = Number(p[key]);
-        return Number.isFinite(v) ? v : 0;
-      };
-      const byBase = items.slice().sort((a, b) => score(b.row, "base") - score(a.row, "base"));
-      const byProj = items.slice().sort((a, b) => score(b.row, "total") - score(a.row, "total"));
+      const byBase = items.slice().sort((a, b) => num(b.proj.base) - num(a.proj.base));
+      const byProj = items.slice().sort((a, b) => num(b.proj.total) - num(a.proj.total));
       const curRank = new Map();
       const projRank = new Map();
       byBase.forEach((it, i) => curRank.set(it.row, i + 1));
       byProj.forEach((it, i) => projRank.set(it.row, i + 1));
-      items.forEach((it) => {
-        rankDelta.set(it.row, (curRank.get(it.row) || 0) - (projRank.get(it.row) || 0));
-      });
+      items.forEach((it) => rankDelta.set(it.row, curRank.get(it.row) - projRank.get(it.row)));
     });
   }
 

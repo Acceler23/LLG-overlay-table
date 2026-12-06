@@ -1,0 +1,206 @@
+/* Letreiro dos lideres (leaders-bar.html). Desenhado em 1300 px de largura
+   (BASE_WIDTH em leaders-bar.js) e escalado para a janela. Cores da liga: as
+   mesmas da tabela de tempos. */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* fora da sessao (jogo no menu, sem carros) some, como a tabela */
+body.no-session #lb { opacity: 0; }
+
+#lb {
+  --league: #0b5ed7;
+  --navy: rgba(14, 58, 102, 0.94);
+  --navy-dark: #0a2d52;
+  --edge: #00c5fd;
+  --row-h: 26px;
+  display: inline-flex;
+  align-items: stretch;
+  margin: 4px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--navy);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.4s;
+}
+
+/* ---- pista, volta e liga ---- */
+.lb-brand {
+  display: flex;
+  flex-direction: column;
+  width: 214px;
+  flex: none;
+  border-right: 2px solid var(--edge);
+}
+
+.lb-track {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  background: var(--league);
+  text-align: center;
+  min-height: 0;
+}
+
+.lb-track-name {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.lb-status {
+  margin-top: 3px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lb-status small {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.85;
+  margin: 0 3px;
+}
+
+.lb-league {
+  flex: none;
+  padding: 3px 8px;
+  background: var(--navy-dark);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-top: 2px solid var(--edge);
+}
+
+/* ---- colunas ---- */
+.lb-cols {
+  display: flex;
+  align-items: stretch;
+  padding: 4px 0;
+}
+
+.lb-col {
+  display: flex;
+  width: 338px;
+  padding: 0 7px;
+  overflow: hidden;
+}
+
+.lb-col + .lb-col { border-left: 1px solid rgba(0, 197, 253, 0.45); }
+
+/* classe da coluna (com mais de uma classe): faixa na cor dela */
+.lb-tag {
+  display: none;
+  flex: none;
+  width: 20px;
+  margin-right: 6px;
+  border-radius: 3px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lb-col.has-tag .lb-tag { display: block; }
+
+.lb-rows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 22px 42px 1fr auto;
+  align-items: center;
+  column-gap: 6px;
+  height: var(--row-h);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lb-row.empty { visibility: hidden; }
+
+.lb-pos {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.95;
+}
+
+/* no lugar do numero colorido: o logo do carro */
+.lb-logo {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lb-logo img {
+  max-width: 42px;
+  max-height: 24px;
+  object-fit: contain;
+}
+
+.lb-name {
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+
+.lb-gap {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 6px;
+}
+
+.lb-gap.leader {
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: var(--edge);
+}
+
+.lb-row.player .lb-name { color: #ffd34d; }
+
+/* pagina nova (rodizio): as linhas entram de baixo para cima, como na tabela */
+.lb-col.turn .lb-row:not(.empty) { animation: lbSlideUp 0.45s ease-out both; }
+.lb-col.turn .lb-row:nth-child(2) { animation-delay: 0.05s; }
+.lb-col.turn .lb-row:nth-child(3) { animation-delay: 0.1s; }
+.lb-col.turn .lb-row:nth-child(4) { animation-delay: 0.15s; }
+
+@keyframes lbSlideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}

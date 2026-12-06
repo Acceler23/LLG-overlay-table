@@ -698,6 +698,8 @@
     ["card", "Driver card"],
     ["mapa", "Mapa"],
     ["gforce", "G-force"],
+    ["lideres", "Líderes"],
+    ["barra", "Barra"],
   ];
 
   async function lerObs() {

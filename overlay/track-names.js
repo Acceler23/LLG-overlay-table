@@ -56,7 +56,8 @@ const TRACK_NAMES = {
   "*Losail": "Lusail",
   "*Paul Ricard": "Paul Ricard",
   "*Silverstone": "Silverstone",
-  "*Catalunya": "Barcelona"
+  "*Catalunya": "Barcelona",
+  "*Bathurst": "Mount Panorama",
 
   // ---- Assetto Corsa ----
 };
