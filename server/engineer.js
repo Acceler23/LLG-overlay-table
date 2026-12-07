@@ -84,7 +84,7 @@ const SPOT_MIN_MS = 8; // parado ou muito lento: sem spotter (box, rodada)
 const HOLD_IN = 2; // leituras seguidas para anunciar alguem do lado
 const HOLD_OUT = 5; // leituras seguidas sem ninguem para dizer "livre" (~0,5 s)
 const SPOT_GAP_MS = 1000; // intervalo minimo entre dois avisos do spotter (menos o tres lado a lado)
-const LAT_SIGN = { ams2: 1, lmu: 1, acc: 1, ac: 1 }; // ACC e AC ainda nao conferidos
+const LAT_SIGN = { ams2: 1, lmu: 1, rf2: 1, acc: 1, ac: 1 }; // ACC e AC ainda nao conferidos
 
 // "1,8" (a voz le virgula)
 const num = (v, casas) => v.toFixed(casas).replace(".", ",");

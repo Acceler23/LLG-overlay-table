@@ -100,8 +100,8 @@
   };
 
   // ================================================================ jogo agora (topo e inicio)
-  const NOMES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
-  const CURTOS = { ams2: "AMS2", lmu: "LMU", acc: "ACC", ac: "AC" };
+  const NOMES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", rf2: "rFactor 2", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
+  const CURTOS = { ams2: "AMS2", lmu: "LMU", rf2: "rF2", acc: "ACC", ac: "AC" };
   const SESSOES = { "TREINO LIVRE": "Treino", TESTE: "Teste", CLASSIFICACAO: "Quali", "VOLTA DE FORMACAO": "Formação", CORRIDA: "Corrida", "TIME ATTACK": "Time attack" };
   let jogo = null;
   let ultimoDado = 0;
@@ -219,7 +219,7 @@
     if (!vivo) {
       chip.querySelector("span").textContent = "Sem jogo";
       chip.title = "Nenhum jogo em sessão";
-      $("homeInfo").textContent = "Aguardando o jogo: entre numa sessão no AMS2, LMU, ACC ou Assetto Corsa.";
+      $("homeInfo").textContent = "Aguardando o jogo: entre numa sessão no AMS2, LMU, rFactor 2, ACC ou Assetto Corsa.";
       marcarDirecao(false);
       return;
     }

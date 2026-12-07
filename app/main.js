@@ -628,6 +628,9 @@ if (!app.requestSingleInstanceLock()) {
     const lmuArgs = ["-BridgePort", String(ports.bridge)].concat(parent);
     if (process.env.LLG_LMU_MAP_NAME) lmuArgs.push("-MapName", process.env.LLG_LMU_MAP_NAME);
     startHelper("listener-lmu.ps1", lmuArgs);
+    // rFactor 2: o mesmo listener do LMU (as structs sao as mesmas), lendo os mapas
+    // do rF2SharedMemoryMapPlugin. Pode ficar ligado junto: so manda dados com o rF2 aberto.
+    startHelper("listener-lmu.ps1", ["-Game", "rf2", "-BridgePort", String(ports.bridge)].concat(parent));
     if (!process.env.LLG_NO_HOTKEYS) startHelper("hotkeys.ps1", ["-Port", String(ports.http)].concat(parent));
 
     createPanelWindow();

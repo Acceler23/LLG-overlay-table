@@ -15,8 +15,20 @@
 # Este script so LE a memoria. Ele nao pega a trava do jogo (para nunca
 # segurar o jogo se o script travar): copia tudo e so aceita a copia se o
 # indicador de "escrevendo" estava livre antes e depois.
+#
+# rFactor 2 (-Game rf2): o mesmo script. O rF2 nao tem a interface "LMU_Data";
+# os dados vem do rF2SharedMemoryMapPlugin (instalado em rFactor 2\Bin64\Plugins
+# e ligado no CustomPluginVariables.JSON), em mapas separados de pontuacao e de
+# telemetria. As structs dentro deles sao as mesmas do LMU (o LMU herdou o
+# InternalsPlugin do rF2; conferido com o jogo aberto): a copia e montada no
+# mesmo formato do LMU e o resto do script vale para os dois. O que so o LMU
+# tem (modelo do carro, composto por roda, energia virtual, volta invalidada,
+# tipo da punicao, tempo restante) fica de fora no rF2.
 
 param(
+    # "lmu" (Le Mans Ultimate) ou "rf2" (rFactor 2)
+    [ValidateSet("lmu", "rf2")]
+    [string]$Game = "lmu",
     [string]$MapName = "LMU_Data",
     [string]$BridgeHost = "127.0.0.1",
     [int]$BridgePort = 5607,
@@ -121,6 +133,20 @@ $COMPOUND_TYPES = @{ 0 = "Soft"; 1 = "Medium"; 2 = "Hard"; 3 = "Wet" }
 $LOCK_MAP_NAME        = "LMU_SharedMemoryLockData"
 $LOCK_BUSY            = 4
 
+# rFactor 2 (rF2SharedMemoryMapPlugin): cada mapa comeca com
+# { ULONG mVersionUpdateBegin; ULONG mVersionUpdateEnd; int mBytesUpdatedHint; }
+# e as structs vem logo depois, sem alinhar em 8 (pack 4). Conferido com o jogo.
+$IsLmu                = ($Game -eq "lmu")
+$GameLabel            = if ($IsLmu) { "LMU" } else { "rFactor 2" }
+$RF2_SCORING_MAP      = '$rFactor2SMMP_Scoring$'
+$RF2_TELEMETRY_MAP    = '$rFactor2SMMP_Telemetry$'
+$RF2_SCORING_INFO     = 12        # ScoringInfoV01 (548 bytes)
+$RF2_SCORING_INFO_SIZE = 548
+$RF2_VEH              = 560       # VehicleScoringInfoV01[128]
+$RF2_TEL_COUNT        = 12        # long mNumVehicles
+$RF2_TEL              = 16        # TelemInfoV01[128]
+$RF2_MAX_VEHICLES     = 128
+
 $SESSION_LABELS = @{ 1="TREINO LIVRE"; 2="TESTE"; 3="CLASSIFICACAO"; 4="VOLTA DE FORMACAO"; 5="CORRIDA" }
 
 $maxSpeedKmh = @{}
@@ -219,9 +245,62 @@ $script:lockView = $null
 $script:snapshot = New-Object byte[] $LAYOUT_SIZE
 $script:tornCycles = 0
 
+$script:rf2Maps = $null   # rFactor 2: @{ scMmf; sc; telMmf; tel }
+
 function Close-SharedMemory {
     foreach ($o in @($script:view, $script:mmf, $script:lockView, $script:lockMmf)) { if ($o) { $o.Dispose() } }
     $script:view = $null; $script:mmf = $null; $script:lockView = $null; $script:lockMmf = $null
+    if ($script:rf2Maps) {
+        foreach ($o in @($script:rf2Maps.sc, $script:rf2Maps.scMmf, $script:rf2Maps.tel, $script:rf2Maps.telMmf)) { if ($o) { $o.Dispose() } }
+        $script:rf2Maps = $null
+    }
+}
+
+# rFactor 2: copia um mapa do plugin para a copia no formato do LMU. Valida
+# pelo contador de versao do plugin: ninguem escrevendo no comeco (inicio =
+# fim) e nenhuma escrita comecou durante a copia (inicio igual depois).
+function Copy-Rf2Map($view, $copy) {
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $begin = $view.ReadUInt32(0)
+        if ($begin -eq $view.ReadUInt32(4)) {
+            & $copy
+            if ($view.ReadUInt32(0) -eq $begin) { return $true }
+        }
+        [System.Threading.Thread]::SpinWait(5000)
+    }
+    return $false
+}
+
+function Read-Rf2Snapshot {
+    if (-not $script:rf2Maps) {
+        $rights = [System.IO.MemoryMappedFiles.MemoryMappedFileRights]::Read
+        $access = [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read
+        $scMmf = [System.IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($RF2_SCORING_MAP, $rights)
+        $telMmf = [System.IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($RF2_TELEMETRY_MAP, $rights)
+        $script:rf2Maps = @{ scMmf = $scMmf; sc = $scMmf.CreateViewAccessor(0, 0, $access); telMmf = $telMmf; tel = $telMmf.CreateViewAccessor(0, 0, $access) }
+    }
+    # (no PowerShell $telView e $TEL sao a mesma variavel: as janelas tem outro nome)
+    # (no PowerShell $tel e $TEL seriam a mesma variavel: as janelas tem outro nome)
+    $buf = $script:snapshot
+    $scView = $script:rf2Maps.sc
+    $telView = $script:rf2Maps.tel
+    # sem fluxo de resultados no rF2 (o plugin so guarda o ponteiro)
+    [Array]::Clear($buf, $SCORING_STREAM_SIZE, 8)
+    $okScoring = Copy-Rf2Map $scView {
+        [void]$scView.ReadArray($RF2_SCORING_INFO, $buf, $SCORING, $RF2_SCORING_INFO_SIZE)
+        $n = [math]::Max(0, [math]::Min($MAX_VEHICLES, $scView.ReadInt32($RF2_SCORING_INFO + $SC_NUM_VEHICLES)))
+        [BitConverter]::GetBytes([int32]$n).CopyTo($buf, $SCORING + $SC_NUM_VEHICLES)
+        if ($n -gt 0) { [void]$scView.ReadArray($RF2_VEH, $buf, $VEH, $n * $VEH_SIZE) }
+    }
+    $okTelemetry = Copy-Rf2Map $telView {
+        $n = [math]::Max(0, [math]::Min($MAX_VEHICLES, $telView.ReadInt32($RF2_TEL_COUNT)))
+        $buf[$TEL_ACTIVE] = [byte]$n
+        if ($n -gt 0) { [void]$telView.ReadArray($RF2_TEL, $buf, $TEL, $n * $TEL_SIZE) }
+    }
+    if ($okScoring -and $okTelemetry) { $script:tornCycles = 0; return $true }
+    # o plugin escrevendo o tempo todo: usa a copia mesmo assim em vez de ficar sem dados
+    $script:tornCycles++
+    return ($script:tornCycles -ge 10)
 }
 
 function Test-GameBusy {
@@ -232,6 +311,7 @@ function Test-GameBusy {
 # Copia a Shared Memory para $script:snapshot. Devolve $true quando a copia
 # pode ser usada: ninguem estava escrevendo antes nem depois da copia.
 function Read-Snapshot {
+    if (-not $IsLmu) { return Read-Rf2Snapshot }
     if (-not $script:view) {
         $script:mmf = [System.IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting($MapName, [System.IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
         $script:view = $script:mmf.CreateViewAccessor(0, $LAYOUT_SIZE, [System.IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
@@ -254,18 +334,19 @@ function Read-Snapshot {
 }
 
 function Test-GameRunning {
-    return [bool](Get-Process -Name "Le Mans Ultimate" -ErrorAction SilentlyContinue)
+    $process = if ($IsLmu) { "Le Mans Ultimate" } else { "rFactor2" }
+    return [bool](Get-Process -Name $process -ErrorAction SilentlyContinue)
 }
 
 $lastSessionKey = $null
 $lastNoDataMsg = $null
 $cycle = 0
 
-Write-Host "Bridge LMU (Shared Memory) iniciando..."
+Write-Host "Bridge $GameLabel (Shared Memory) iniciando..."
 
 while ($true) {
     if ($ParentPid -gt 0 -and -not (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) {
-        Write-Host "Aplicativo fechado, encerrando o listener do LMU."
+        Write-Host "Aplicativo fechado, encerrando o listener do $GameLabel."
         exit
     }
     try {
@@ -278,9 +359,9 @@ while ($true) {
                 # Nosso handle mantem o mapeamento vivo mesmo com o jogo fechado:
                 # a cada ~3 s confere se o LMU continua aberto.
                 $cycle++
-                if ($MapName -eq "LMU_Data" -and ($cycle % 25) -eq 1 -and -not (Test-GameRunning)) {
+                if ((-not $IsLmu -or $MapName -eq "LMU_Data") -and ($cycle % 25) -eq 1 -and -not (Test-GameRunning)) {
                     Close-SharedMemory
-                    throw "Le Mans Ultimate nao esta aberto."
+                    throw "$GameLabel nao esta aberto."
                 }
 
                 if (-not (Read-Snapshot)) {
@@ -295,6 +376,12 @@ while ($true) {
                 $session = [BitConverter]::ToInt32($buf, $SCORING + $SC_SESSION)
                 $gamePhase = [int]$buf[$SCORING + $SC_GAME_PHASE]
                 $trackName = Read-CString $buf ($SCORING + $SC_TRACK_NAME) 64
+                # rF2: "Nurburgring -- 24h Timing P" = pista -- tracado
+                $trackVariation = ""
+                if (-not $IsLmu -and $trackName -match '^(.+?)\s+--\s+(.+)$') {
+                    $trackName = $Matches[1].Trim()
+                    $trackVariation = $Matches[2].Trim()
+                }
                 $trackLength = [BitConverter]::ToDouble($buf, $SCORING + $SC_LAP_DIST)
                 $maxLaps = [BitConverter]::ToInt32($buf, $SCORING + $SC_MAX_LAPS)
                 $timeRemaining = [BitConverter]::ToSingle($buf, $SCORING + $SC_TIME_REMAINING)
@@ -361,7 +448,9 @@ while ($true) {
                     $pitMode = 0
                     if ($buf[$v + $V_IN_GARAGE] -ne 0) { $pitMode = 4 }
                     elseif ($pitState -eq 2) { $pitMode = 1 }
-                    elseif ($pitState -eq 4) { $pitMode = 3 }
+                    # (rF2: o "saindo" fica ligado ate o carro fechar a volta, ja na pista;
+                    # so conta enquanto ele ainda esta no pit lane)
+                    elseif ($pitState -eq 4 -and ($IsLmu -or $buf[$v + $V_IN_PITS] -ne 0)) { $pitMode = 3 }
                     elseif ($pitState -eq 3 -or $buf[$v + $V_IN_PITS] -ne 0) { $pitMode = 2 }
 
                     # estado na corrida: mesmos codigos do AMS2 (2 correndo, 3 terminou, 4 dq, 6 dnf)
@@ -400,6 +489,11 @@ while ($true) {
 
                     # so LMU: pneus e energia virtual (vem da telemetria do mesmo slot)
                     $carName = $vehicleName
+                    # rF2: o nome do veiculo e o do carro ("Audi R8 LMS GT3 #20"); sem equipe
+                    if (-not $IsLmu) {
+                        $carName = $teamName
+                        $teamName = $null
+                    }
                     $tyreFront = $null; $tyreRear = $null; $tyreWear = $null; $tyres = $null
                     $throttle = $null; $brake = $null; $gear = $null; $localAccel = $null
                     $virtualEnergy = $null; $fuelL = $null; $lapInvalid = ($buf[$v + $V_COUNT_LAP_FLAG] -ne 2)
@@ -408,8 +502,10 @@ while ($true) {
                         $t = $telemBySlot[$slot]
                         $lastImpactEt = [math]::Round([BitConverter]::ToDouble($buf, $t + $T_LAST_IMPACT_ET), 2)
                         $lastImpactMag = [math]::Round([BitConverter]::ToDouble($buf, $t + $T_LAST_IMPACT_MAG), 1)
-                        $model = Read-CString $buf ($t + $T_VEHICLE_MODEL) 30
-                        if ($model) { $carName = $model }
+                        if ($IsLmu) {
+                            $model = Read-CString $buf ($t + $T_VEHICLE_MODEL) 30
+                            if ($model) { $carName = $model }
+                        }
                         $tyreFront = Read-CString $buf ($t + $T_FRONT_COMPOUND) 18
                         $tyreRear = Read-CString $buf ($t + $T_REAR_COMPOUND) 18
                         $tyreWear = @(0, 1, 2, 3 | ForEach-Object {
@@ -417,22 +513,28 @@ while ($true) {
                         })
                         # composto de cada roda (diant. esq, diant. dir, tras. esq, tras. dir):
                         # no LMU da para montar um composto diferente em cada uma
-                        $tyres = @(0, 1, 2, 3 | ForEach-Object {
-                            $type = [int]$buf[$t + $T_WHEEL + ($_ * $WHEEL_SIZE) + $W_COMPOUND_TYPE]
-                            if ($COMPOUND_TYPES.ContainsKey($type)) { $COMPOUND_TYPES[$type] } else { "" }
-                        })
+                        if ($IsLmu) {
+                            $tyres = @(0, 1, 2, 3 | ForEach-Object {
+                                $type = [int]$buf[$t + $T_WHEEL + ($_ * $WHEEL_SIZE) + $W_COMPOUND_TYPE]
+                                if ($COMPOUND_TYPES.ContainsKey($type)) { $COMPOUND_TYPES[$type] } else { "" }
+                            })
+                        }
                         # pedais e marcha: o LMU informa os de todos os carros
-                        $throttle = [math]::Round([math]::Max(0.0, [math]::Min(1.0, [BitConverter]::ToDouble($buf, $t + $T_THROTTLE) / $THROTTLE_FULL_AT)), 2)
+                        # (so no LMU o pedal no fundo nao chega a 1.0; no rF2 chega)
+                        $throttleFull = if ($IsLmu) { $THROTTLE_FULL_AT } else { 1.0 }
+                        $throttle = [math]::Round([math]::Max(0.0, [math]::Min(1.0, [BitConverter]::ToDouble($buf, $t + $T_THROTTLE) / $throttleFull)), 2)
                         $brake = [math]::Round([math]::Max(0.0, [math]::Min(1.0, [BitConverter]::ToDouble($buf, $t + $T_BRAKE))), 2)
                         $gear = [BitConverter]::ToInt32($buf, $t + $T_GEAR)
                         # aceleracao real do carro (forca G da overlay/g-force.html), de qualquer carro
                         $localAccel = @(0, 1, 2 | ForEach-Object { [math]::Round([BitConverter]::ToDouble($buf, $t + $T_LOCAL_ACCEL + ($_ * 8)), 3) })
-                        $lapInvalid = ($buf[$t + $T_LAP_INVALIDATED] -ne 0)
-                        # carros sem energia virtual (ex: LMP2) vem com 0 e tem combustivel
-                        $ve = [BitConverter]::ToSingle($buf, $t + $T_VIRTUAL_ENERGY)
                         $fuel = [BitConverter]::ToDouble($buf, $t + $T_FUEL)
                         $fuelL = [math]::Round($fuel, 1)
-                        if ($ve -gt 0 -or $fuel -le 0.5) { $virtualEnergy = [math]::Round([math]::Max(0.0, [math]::Min(1.0, [double]$ve)), 3) }
+                        if ($IsLmu) {
+                            $lapInvalid = ($buf[$t + $T_LAP_INVALIDATED] -ne 0)
+                            # carros sem energia virtual (ex: LMP2) vem com 0 e tem combustivel
+                            $ve = [BitConverter]::ToSingle($buf, $t + $T_VIRTUAL_ENERGY)
+                            if ($ve -gt 0 -or $fuel -le 0.5) { $virtualEnergy = [math]::Round([math]::Max(0.0, [math]::Min(1.0, [double]$ve)), 3) }
+                        }
                     }
 
                     $standings.Add([PSCustomObject]@{
@@ -490,7 +592,7 @@ while ($true) {
                 }
 
                 $payload = [PSCustomObject]@{
-                    game    = "lmu"
+                    game    = $Game
                     session = [PSCustomObject]@{
                         state            = [int]$sessionState
                         label            = $SESSION_LABELS[[int]$sessionState]
@@ -500,7 +602,7 @@ while ($true) {
                         scOut            = ($gamePhase -eq 6)
                         sectorFlags      = @([int]$buf[$SCORING + $SC_SECTOR_FLAGS], [int]$buf[$SCORING + $SC_SECTOR_FLAGS + 1], [int]$buf[$SCORING + $SC_SECTOR_FLAGS + 2])
                         trackLocation    = $trackName
-                        trackVariation   = ""
+                        trackVariation   = $trackVariation
                         trackLength      = [math]::Round($trackLength, 1)
                         ambientTempC     = [math]::Round([BitConverter]::ToDouble($buf, $SCORING + $SC_AMBIENT_TEMP), 1)
                         trackTempC       = [math]::Round([BitConverter]::ToDouble($buf, $SCORING + $SC_TRACK_TEMP), 1)
@@ -519,7 +621,7 @@ while ($true) {
                 $stream.Write($payloadBytes, 0, $payloadBytes.Length)
                 if ($lastNoDataMsg) {
                     $lastNoDataMsg = $null
-                    Write-Host "Recebendo dados do LMU."
+                    Write-Host "Recebendo dados do $GameLabel."
                 }
             }
             catch {
@@ -528,7 +630,7 @@ while ($true) {
                 $msg = $_.Exception.Message
                 if ($msg -ne $lastNoDataMsg) {
                     $lastNoDataMsg = $msg
-                    Write-Host "Sem dados do LMU agora (jogo fechado?):" $msg
+                    Write-Host "Sem dados do $GameLabel agora (jogo fechado?):" $msg
                 }
                 $cycle = 0
                 # jogo fechado: procurar o processo a cada 0,4 s custava ~4% de um nucleo a toa
@@ -539,7 +641,7 @@ while ($true) {
         }
     }
     catch {
-        Write-Host "Bridge LMU: sem conexao com o Node, tentando de novo em 1s..." $_.Exception.Message
+        Write-Host "Bridge $($GameLabel): sem conexao com o Node, tentando de novo em 1s..." $_.Exception.Message
         Start-Sleep -Seconds 1
     }
 }

@@ -1303,7 +1303,7 @@ app.post("/api/rlt/clear", (req, res) => {
 // (pela ponte TCP) e o cliente do ACC (direto, pela API de transmissao do jogo).
 // O jogo que esta numa sessao (manda carros) e o "ativo". As outras fontes,
 // que so mandam listas vazias, sao ignoradas para as overlays nao piscarem.
-const GAME_NAMES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
+const GAME_NAMES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", rf2: "rFactor 2", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
 let activeGame = null;
 let activeGameSeenAt = 0;
 let activeGameCarsAt = 0; // ultima vez que o jogo ativo mandou carros

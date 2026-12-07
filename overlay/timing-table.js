@@ -832,7 +832,7 @@ function formatClock(totalSeconds) {
 
 // Nomes curtos da sessao para o bloco preto do cabecalho.
 const HEADER_SESSION_LABELS = { 1: "TREINO", 2: "TESTE", 3: "QUALI", 4: "FORMAÇÃO", 5: "CORRIDA", 6: "TIME ATTACK" };
-const GAME_TITLES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
+const GAME_TITLES = { ams2: "Automobilista 2", lmu: "Le Mans Ultimate", rf2: "rFactor 2", acc: "Assetto Corsa Competizione", ac: "Assetto Corsa" };
 let latestTrack = { location: "", variation: "" };
 let latestEvent = null; // etapa do RLT que corresponde a pista do jogo (ou null)
 
