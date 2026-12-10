@@ -14,8 +14,8 @@ test("1 classe: 2 colunas, a 1a fixa com os 4 primeiros e a 2a rodando pelo rest
   assert.equal(a.columns[1].rotating, true);
   assert.equal(a.pages, 3);
   assert.deepEqual(layout(g, 1, 4).columns[1].items, ["GT39", "GT310", "GT311", "GT312"]);
-  // ultima pagina cheia: completa com o comeco do resto, sem linha vazia
-  assert.deepEqual(layout(g, 2, 4).columns[1].items, ["GT313", "GT314", "GT35", "GT36"]);
+  // ultima pagina: so quem sobra, na ordem, sem repetir os de antes
+  assert.deepEqual(layout(g, 2, 4).columns[1].items, ["GT313", "GT314"]);
   assert.deepEqual(layout(g, 3, 4).columns[1].items, a.columns[1].items, "volta ao comeco");
   assert.deepEqual(layout(g, 5, 4).columns[0].items, a.columns[0].items, "a 1a coluna nunca roda");
 });

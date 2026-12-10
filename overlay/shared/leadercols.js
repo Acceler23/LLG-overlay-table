@@ -17,12 +17,13 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const mod = (n, m) => ((n % m) + m) % m;
 
-  // pagina cheia: a ultima da a volta e completa com os primeiros da lista
+  // paginas na ordem e sem repetir ninguem: a ultima mostra so quem sobra (com
+  // 6 no resto e 4 linhas, a pagina 2 tem o 9o e o 10o e o resto fica vazio)
   function cyclicPage(arr, page, count) {
     if (arr.length <= count) return { items: arr.slice(), start: 0, pages: 1 };
     const pages = Math.ceil(arr.length / count);
     const start = mod(page, pages) * count;
-    return { items: Array.from({ length: count }, (_, i) => arr[(start + i) % arr.length]), start, pages };
+    return { items: arr.slice(start, start + count), start, pages };
   }
 
   function layout(groups, page, rows) {

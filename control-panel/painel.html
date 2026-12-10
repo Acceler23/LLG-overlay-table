@@ -175,7 +175,7 @@
           <button class="tile" onclick="send('overlay.toggleStandings')"><span class="k">0</span><span class="t">Pontos</span><span class="s">Campeonato</span></button>
         </div>
         <div class="tiles cols-6" style="margin-top:14px">
-          <button class="tile small" onclick="send('overlay.rotateNext')" oncontextmenu="send('overlay.rotatePrev');return false" title="Vira a parte da tabela que roda (depois do 10º). Clique: próxima · botão direito: anterior"><span class="k">- =</span><span class="t">Rodízio</span><span class="s" id="tileRotState">automático</span></button>
+          <button class="tile small" onclick="send('overlay.rotateNext')" oncontextmenu="send('overlay.rotatePrev');return false" title="Vira a parte da tabela que roda (depois do 10º). Clique: próxima · botão direito: anterior. A tecla - (ou ,) segura o rodízio por 30 s; = (ou .) duas vezes rápido solta na hora."><span class="k">- =</span><span class="t">Rodízio</span><span class="s" id="tileRotState">automático</span></button>
           <button class="tile small" onclick="send('overlay.toggleHighlight')"><span class="k">P</span><span class="t">Destaque</span></button>
           <button class="tile small" onclick="send('overlay.toggleGForce')"><span class="k">8</span><span class="t">G-force</span></button>
           <button class="tile small" onclick="ir('completa')"><span class="t">Tabela completa</span><span class="s">abrir, rolar</span></button>
@@ -518,6 +518,12 @@
               <label class="check row"><input id="lanOverlays" type="checkbox" onchange="setLan(this.checked)" /> Liberar as overlays para a rede local</label>
               <div id="lanLinks"></div>
               <div class="muted" id="lanStatus"></div>
+            </div>
+            <div class="card">
+              <h3>rFactor 2</h3>
+              <p class="lead">O rF2 precisa do plugin rF2SharedMemoryMapPlugin para a overlay ler o jogo. Instale com o jogo fechado: um plugin que já está no jogo não é trocado, e a configuração dos plugins é copiada antes.</p>
+              <div class="row"><button id="rf2InstallBtn" class="btn" onclick="installRf2Plugin()">Instalar o plugin no rFactor 2</button></div>
+              <div class="muted" id="rf2InstallStatus"></div>
             </div>
             <div class="card">
               <h3>Assetto Corsa (o primeiro)</h3>

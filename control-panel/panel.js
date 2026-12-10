@@ -872,6 +872,53 @@ async function installAcApp() {
   btn.disabled = false;
 }
 
+// rFactor 2: plugin da memoria compartilhada (estado ao abrir; instala so pelo botao)
+function showRf2Plugin(st) {
+  const btn = document.getElementById("rf2InstallBtn");
+  const status = document.getElementById("rf2InstallStatus");
+  if (!btn || !status || !st) return;
+  if (!st.found) {
+    status.textContent = "rFactor 2 não encontrado nas bibliotecas da Steam.";
+    btn.disabled = true;
+    return;
+  }
+  const ready = st.installed && st.enabled;
+  status.textContent = ready
+    ? `Plugin instalado${st.version ? " (versão " + st.version + ")" : ""} e ligado em ${st.gameDir}. Nada a fazer.`
+    : st.installed
+      ? `Plugin instalado${st.version ? " (versão " + st.version + ")" : ""}, mas desligado no jogo.${st.running ? " Feche o rFactor 2 para ligar." : ""}`
+      : `Plugin não instalado em ${st.gameDir}.${st.running ? " Feche o rFactor 2 para instalar." : ""}`;
+  btn.disabled = ready || !!st.running;
+  btn.textContent = st.installed && !st.enabled ? "Ligar o plugin no rFactor 2" : "Instalar o plugin no rFactor 2";
+}
+
+function loadRf2Plugin() {
+  if (!document.getElementById("rf2InstallBtn")) return;
+  api("/api/rf2/plugin").then(showRf2Plugin).catch(() => {});
+}
+
+async function installRf2Plugin() {
+  const btn = document.getElementById("rf2InstallBtn");
+  const status = document.getElementById("rf2InstallStatus");
+  btn.disabled = true;
+  status.textContent = "Instalando...";
+  try {
+    const r = await api("/api/rf2/plugin", { method: "POST" });
+    const msg =
+      r.copied || r.enabled
+        ? `Pronto: plugin ${r.copied ? "instalado e " : ""}ligado em ${r.gameDir}.${r.backup ? " Cópia da configuração anterior: " + r.backup : ""} Abra o rFactor 2.`
+        : `Já estava instalado e ligado em ${r.gameDir}.`;
+    log("rFactor 2: " + msg);
+    loadRf2Plugin();
+    status.textContent = msg;
+  } catch (err) {
+    status.textContent = err.message;
+    log("rFactor 2: " + err.message);
+    btn.disabled = false;
+  }
+}
+loadRf2Plugin();
+
 // Estado da chave e da temporada, em palavras (aba Configuracao)
 function showRltStatus(st) {
   const el = document.getElementById("rltStatus");

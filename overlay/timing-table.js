@@ -326,18 +326,18 @@ function currentPageMode(standings) {
   return modes[pageIndex];
 }
 // Alturas em px. Precisam bater com timing-table.css:
-//   linha  = 43 (min-height) + 3 (border-top) + 3 (gap do #rows) = 49
-//   classe = 46 (mesma altura da linha) + 3 (gap)                = 49
-// Com 49 px por linha cabem 20 linhas em 1080 px (total real: 1075 px).
+//   linha  = 38 (min-height) + 3 (border-top) + 3 (gap do #rows) = 44
+//   classe = 41 (mesma altura da linha) + 3 (gap)                = 44
+// Com 44 px por linha cabem 22 linhas em 1080 px (total real: 1068 px).
 const MAX_TABLE_H = 1080;
 const TITLE_H = 62; // linha de cima do cabecalho (.title-bar no CSS)
 const COL_HEADER_H = 32; // linha de baixo do cabecalho (.header no CSS)
-const ROW_H = 49;
-const CLASS_HDR_H = 49;
-const SAFETY_H = 6; // bordas da tabela (com o cabecalho de 94 px, 20 linhas dao 1075 px)
+const ROW_H = 44;
+const CLASS_HDR_H = 44;
+const SAFETY_H = 6; // bordas da tabela (com o cabecalho de 94 px, 22 linhas dao 1068 px)
 // Rodape do clima (.weather-bar no CSS, 32 px). Nao tira espaco dos pilotos:
 // so aparece quando cabe dentro de MAX_TABLE_H junto com as linhas da tela
-// (com 20 pilotos numa classe so, a tabela fica completa e o rodape some).
+// (com 22 pilotos numa classe so, a tabela fica completa e o rodape some).
 const FOOTER_H = 32;
 let weatherData = false; // o jogo informa o clima (AMS2, LMU)
 let rotateTick = 0;
@@ -728,6 +728,10 @@ function connect() {
 }
 
 function applyOverlayCommand(name, payload = {}) {
+  // coluna trocando sozinha (alternancia do servidor) espera o rodizio ser solto
+  if (name === "overlay.nextColumn" && payload.auto && rotateHeld()) return;
+  if (name === "overlay.prevColumn" || name === "overlay.rotatePrev") holdRotate();
+  else if (!payload.auto && (name === "overlay.nextColumn" || name === "overlay.rotateNext")) noteForwardKey();
   if (name === "overlay.prevColumn") {
     if (showingStandings()) {
       standingsColumnIndex = (standingsColumnIndex - 1 + STANDINGS_COLUMN_MODES.length) % STANDINGS_COLUMN_MODES.length;
@@ -2616,11 +2620,46 @@ document.addEventListener("keydown", (e) => {
   else if (k === "=" || k === "+") localKey("overlay.rotateNext");
 });
 
+// Segurar o rodizio: - ou , param a troca de pagina (e a alternancia
+// automatica das colunas) por 30 s; = ou . duas vezes rapido soltam na hora.
+const HOLD_MS = 30000;
+const RELEASE_DOUBLE_MS = 800;
+let rotateHoldUntil = 0;
+let lastForwardAt = 0;
+let holdTimer = null;
+function rotateHeld() {
+  return Date.now() < rotateHoldUntil;
+}
+function holdRotate() {
+  rotateHoldUntil = Date.now() + HOLD_MS;
+  lastForwardAt = 0;
+  startRotate();
+}
+function noteForwardKey() {
+  const now = Date.now();
+  if (lastForwardAt && now - lastForwardAt <= RELEASE_DOUBLE_MS) {
+    lastForwardAt = 0;
+    if (rotateHeld()) {
+      rotateHoldUntil = 0;
+      startRotate();
+    }
+  } else {
+    lastForwardAt = now;
+  }
+}
+
 let rotateTimer = null;
 function startRotate() {
   clearInterval(rotateTimer);
+  clearTimeout(holdTimer);
   rotateTimer = null;
+  holdTimer = null;
   if (rotateManual) return;
+  // segurado: so volta a contar o tempo da pagina quando os 30 s acabarem
+  if (rotateHeld()) {
+    holdTimer = setTimeout(startRotate, rotateHoldUntil - Date.now());
+    return;
+  }
   rotateTimer = setInterval(() => {
     rotateTick += 1;
     if (latestStandings.length) render(latestStandings);

@@ -1,0 +1,14 @@
+rF2SharedMemoryMapPlugin (rFactor2SharedMemoryMapPlugin64.dll, versao 3.7.15.1)
+
+Plugin do rFactor 2 que publica os dados do jogo em memoria compartilhada. E por
+ele que o LLG Overlay le o rFactor 2 (listener-lmu.ps1 -Game rf2).
+
+Autor: The Iron Wolf. Codigo aberto, licenca MIT:
+https://github.com/TheIronWolfModding/rF2SharedMemoryMapPlugin
+(o texto da licenca esta no repositorio do autor, arquivo LICENSE)
+
+O painel instala e liga o plugin sozinho (Ajustes > Sistema > rFactor 2), com o
+jogo fechado. A instalacao a mao e:
+  1. copiar a DLL para  rFactor 2\Bin64\Plugins\
+  2. em rFactor 2\UserData\player\CustomPluginVariables.JSON, deixar
+     "rFactor2SharedMemoryMapPlugin64.dll": { " Enabled": 1 }

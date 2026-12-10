@@ -27,6 +27,7 @@ const lmuIdentity = require("./lmuIdentity");
 const { startAccClient } = require("./accClient");
 const { startAcClient } = require("./acClient");
 const { installAcApp, findSteamLibraries } = require("./acInstaller");
+const rf2Installer = require("./rf2Installer");
 const carsets = require("./carsets");
 const secret = require("./secret");
 const { compactTracks, compactMultiseasons } = require("./trackStats");
@@ -279,7 +280,7 @@ function restartAlternate() {
   alternateTimer = null;
   if (!alternate.enabled) return;
   alternateTimer = setInterval(() => {
-    wss.broadcast({ type: "overlayCommand", name: "overlay.nextColumn", payload: {} });
+    wss.broadcast({ type: "overlayCommand", name: "overlay.nextColumn", payload: { auto: true } });
   }, alternate.seconds * 1000);
 }
 
@@ -671,6 +672,29 @@ app.post("/api/ac/install", async (req, res) => {
     return res.status(r.reason === "sem-jogo" ? 404 : 500).json({ ok: false, error });
   }
   res.json({ ok: true, gameDir: r.gameDir, copied: r.copied, enabled: r.enabled, active: r.active });
+});
+
+// rFactor 2: o plugin da memoria compartilhada (server/rf2Installer.js). O estado
+// so le; a instalacao so acontece pelo botao do painel, com o jogo fechado.
+app.get("/api/rf2/plugin", async (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+  try {
+    res.json(Object.assign({ ok: true }, await rf2Installer.status()));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+app.post("/api/rf2/plugin", async (req, res) => {
+  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
+  const r = await rf2Installer.install().catch((err) => ({ ok: false, reason: "erro", message: err.message }));
+  if (r.ok) return res.json(r);
+  const error = {
+    "sem-jogo": "rFactor 2 não encontrado nas bibliotecas da Steam.",
+    "jogo-aberto": "Feche o rFactor 2 e tente de novo (com ele aberto o plugin não pode ser instalado).",
+    "config-ilegivel": "Não deu para ler o CustomPluginVariables.JSON do jogo; nada foi alterado.",
+    "sem-plugin": "O plugin não veio com o aplicativo (pasta plugins/rf2).",
+  }[r.reason] || `Não foi possível instalar o plugin${r.message ? " (" + r.message + ")" : ""}.`;
+  res.status(r.reason === "sem-jogo" ? 404 : r.reason === "jogo-aberto" ? 409 : 500).json({ ok: false, reason: r.reason, error });
 });
 
 // ---- Automobilista 2: carsets (pinturas) ----
