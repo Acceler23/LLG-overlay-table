@@ -180,7 +180,7 @@
       const track = LLGDisplay.trackDisplay(loc, variation);
       // com temporada: o nome da pista no calendario do RLT, como na tabela
       if (rltConfig && rltConfig.seasonName && rltConfig.events) {
-        const ev = LLGDisplay.matchEvent(rltConfig.events, [loc, `${loc} ${variation}`, track.name, `${track.name} ${track.layout}`], Date.now());
+        const ev = LLGDisplay.matchEvent(rltConfig.events, [loc, `${loc} ${variation}`, track.name, `${track.name} ${track.layout}`, ...(track.keys || [])], Date.now());
         if (ev) return ev.trackName || ev.name || track.name;
       }
       return track.name;

@@ -331,6 +331,7 @@ function renderLog(st) {
       inc.slow.map((s) => ({
         at: s.at,
         et: s.et,
+        who: s.name,
         cls: "slow" + (s.live ? " live" : ""),
         type: s.live ? "Carro lento (agora)" : "Carro lento",
         lines: [[driver(s.carNumber, s.name), `${s.minKmh} km/h`], [where(s.lap, s.lapDistance), secs(s.durationMs)]],
@@ -338,6 +339,7 @@ function renderLog(st) {
       ((st && st.breaches) || []).map((b) => ({
         at: b.at,
         et: b.et,
+        who: b.name,
         cls: "fcy" + (b.live ? " live" : ""),
         type: `FCY ${b.fcy} queimado${b.live ? " (agora)" : ""}`,
         lines: [[driver(b.carNumber, b.name), `máx ${Math.round(b.maxKmh)} km/h`], [`${secs(b.overMs)} acima do limite`, `${secs(b.afterMs)} após a contagem`]],
@@ -345,6 +347,7 @@ function renderLog(st) {
       inc.overtakes.map((o) => ({
         at: o.at,
         et: o.et,
+        who: o.passer,
         cls: "overtake" + (o.allowed ? " allowed" : ""),
         type: `Ultrapassagem com ${o.under}${o.countdown ? " (na contagem)" : ""}${o.allowed ? " · retardatário liberado" : ""}`,
         lines: [[`${driver(o.passerNumber, o.passer)} passou`, where(o.lap, o.lapDistance)], [driver(o.passedNumber, o.passed), ""]],
@@ -354,7 +357,7 @@ function renderLog(st) {
   const html = items.length
     ? items
         .map(
-          (it) => `<div class="lg ${it.cls}"${etAttr(it.et)}>
+          (it) => `<div class="lg ${it.cls}"${etAttr(it.et, it.who)}>
         <div class="lg-meta"><b>${it.at ? clock(it.at) : ""}</b></div>
         <div class="lg-body"><div class="lg-type">${esc(it.type)}</div>${it.lines
           .map(([l, r]) => `<div class="lg-line"><span>${esc(l)}</span><span class="r">${esc(r)}</span></div>`)
@@ -367,7 +370,8 @@ function renderLog(st) {
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const etAttr = (et) => (typeof et === "number" ? ` data-et="${et}"` : "");
+// momento e piloto do aviso: o replay vai ao tempo e poe a camera nesse carro
+const etAttr = (et, who) => (typeof et === "number" ? ` data-et="${et}" data-who="${esc(who || "")}"` : "");
 const goHint = (et) => (typeof et === "number" ? `<div class="lg-go">▶ ver no replay</div>` : "");
 
 function setHtml(id, html) {
@@ -392,7 +396,7 @@ function renderGameLog(st) {
   const html = list.length
     ? list
         .map(
-          (c) => `<div class="lg ${c.wall ? "wall" : "contact"}"${etAttr(c.et)}>
+          (c) => `<div class="lg ${c.wall ? "wall" : "contact"}"${etAttr(c.et, c.player)}>
         <div class="lg-meta"><b>${formatClock(c.et)}</b></div>
         <div class="lg-body"><div class="lg-type">${c.wall ? "Batida no muro" : "Contato"}</div>
           <div class="lg-line"><span>${esc(c.player)}</span></div>
@@ -407,11 +411,13 @@ function renderGameLog(st) {
 
 // ---------------------------------------------------------------- replay
 // Clicar num aviso leva o replay do LMU ao momento (um pouco antes)
-async function goToReplay(et) {
+async function goToReplay(et, name) {
   const status = document.getElementById("toolStatus");
   try {
-    showControl(await api("/api/lmu/replay", { et }));
-    status.textContent = `Replay em ${formatClock(et)}.`;
+    const res = await api("/api/lmu/replay", { et, name });
+    showControl(res);
+    const car = !name ? "" : res.replayFocused === false ? ` O jogo não trocou a câmera para ${name}.` : ` Câmera em ${name}.`;
+    status.textContent = `Replay em ${formatClock(et)}.${car}`;
   } catch (e) {
     status.textContent = e.message;
   }
@@ -420,7 +426,7 @@ async function goToReplay(et) {
 ["log", "gameLog"].forEach((id) =>
   document.getElementById(id).addEventListener("click", (e) => {
     const item = e.target.closest("[data-et]");
-    if (item) goToReplay(Number(item.dataset.et));
+    if (item) goToReplay(Number(item.dataset.et), item.dataset.who);
   })
 );
 
@@ -446,6 +452,8 @@ function connect() {
     }
     if (msg.type === "standings" && msg.data && msg.data.game === "lmu") {
       data = msg.data;
+      // "Hyper" -> "Hypercar", "GT3" -> "LMGT3": as cores das classes do LMU, como na tabela
+      LLGDisplay.applyGameClassNames(data && data.standings, data && data.game);
       queueRender();
     } else if (msg.type === "assetsConfig") {
       logoLoader.setConfig(msg.data || {});

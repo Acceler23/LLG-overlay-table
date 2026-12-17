@@ -4,10 +4,11 @@
 // transmissor colar link por link:
 //   - status(): o OBS esta instalado? aberto? com o servidor WebSocket ligado?
 //     quais overlays ja estao na cena atual, e visiveis?
-//   - setup(): cria (ou acerta) uma Fonte de navegador por overlay na cena atual,
-//     com URL, tamanho e posicao, acima da captura do jogo. Rodar de novo nao
-//     duplica nada: so corrige o que mudou. { unica: true } usa uma fonte so
-//     com todas (overlay/cena.html).
+//   - setup(): cria (ou acerta) uma Fonte de navegador por overlay do preset
+//     escolhido (PRESETS) na cena atual, com URL, tamanho e posicao, acima da
+//     captura do jogo. Rodar de novo nao duplica nada: so corrige o que mudou.
+//     As overlays do outro preset ficam escondidas nesta cena.
+//     { unica: true } usa uma fonte so com todas (overlay/cena.html).
 //   - enableWebsocket(): liga o servidor WebSocket do OBS (vem desligado). Com o
 //     OBS aberto, fecha-o normalmente, liga e abre de novo: o OBS so le essa
 //     configuracao ao abrir, e regrava a dele ao fechar.
@@ -22,20 +23,50 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { OBSWebSocket } = require("obs-websocket-js");
 
-// posicoes num canvas 1920x1080 (escaladas se o canvas do OBS for outro)
-const SEPARADAS = [
-  { id: "tabela", nome: "LLG Tabela", arq: "timing-table.html", w: 880, h: 1080, x: 20, y: 0 },
-  { id: "card", nome: "LLG Driver card", arq: "driver-card.html", w: 560, h: 210, x: 680, y: 850 },
-  { id: "mapa", nome: "LLG Mapa", arq: "track-map.html", w: 420, h: 400, x: 1480, y: 20 },
-  { id: "gforce", nome: "LLG G-force", arq: "g-force.html", w: 300, h: 420, x: 1600, y: 640 },
-  // letreiro dos lideres: no alto, no lugar da tabela; entra escondido (as duas
-  // juntas se sobrepoem) e e ligado pelo painel ou pelo olho do OBS
-  { id: "lideres", nome: "LLG Lideres", arq: "leaders-bar.html", w: 1300, h: 130, x: 310, y: 16, oculta: true },
-  // barra de classificacao no pe da tela, de ponta a ponta (em 1440p fica com
-  // 2560 px); escondida ao montar, porque passa por baixo do driver card
-  { id: "barra", nome: "LLG Barra", arq: "ticker.html", w: 1920, h: 48, x: 0, y: 1032, oculta: true },
+// As fontes. O endereco e o tamanho sao os mesmos em todos os presets: a fonte do
+// OBS e uma so, mesmo em cenas diferentes; o que muda por cena e o lugar.
+const FONTES = [
+  // altura=1040: a tabela cheia (22 linhas) encolhe para caber com 20 px em cima e embaixo
+  { id: "tabela", nome: "LLG Tabela", arq: "timing-table.html?altura=1040", w: 860, h: 1040 },
+  // base=12: o cartao encosta embaixo, a 12 px do fim da fonte (a sombra precisa deles)
+  { id: "card", nome: "LLG Driver card", arq: "driver-card.html?base=12", w: 560, h: 210 },
+  { id: "mapa", nome: "LLG Mapa", arq: "track-map.html", w: 420, h: 400 },
+  { id: "lideres", nome: "LLG Lideres", arq: "leaders-bar.html", w: 1300, h: 130 },
+  { id: "barra", nome: "LLG Barra", arq: "ticker.html", w: 1920, h: 48 },
+];
+// Presets: o lugar de cada fonte num canvas 1920x1080 (escalado se o do OBS for
+// outro). As margens valem para o desenho: o card termina 12 px antes do fim da
+// fonte, e o letreiro dos lideres tem 4 px de folga em volta.
+const PRESETS = [
+  {
+    id: "lateral",
+    nome: "Table Lateral",
+    lugar: {
+      tabela: { x: 10, y: 20 },
+      card: { x: 1340, y: 862 }, // canto inferior direito, 20 px
+      mapa: { x: 1480, y: 20 }, // canto superior direito, 20 px
+    },
+  },
+  {
+    id: "superior",
+    nome: "Tabela Superior",
+    lugar: {
+      lideres: { x: 16, y: 16 }, // canto superior esquerdo, 20 px
+      card: { x: 680, y: 814 }, // no centro, 10 px acima da barra
+      barra: { x: 0, y: 1022 }, // de ponta a ponta, 10 px do fim da tela
+    },
+  },
 ];
 const UNICA = [{ id: "cena", nome: "LLG Cena", arq: "cena.html", w: 1920, h: 1080, x: 0, y: 0 }];
+// o G-force saiu da transmissao: quem montou antes perde a fonte ao montar de novo
+const ANTIGAS = ["LLG G-force"];
+
+const presetOf = (id) => PRESETS.find((p) => p.id === id) || PRESETS[0];
+// as fontes do preset, ja com o lugar de cada uma
+const fontesDoPreset = (id) => {
+  const { lugar } = presetOf(id);
+  return FONTES.filter((f) => lugar[f.id]).map((f) => Object.assign({}, f, lugar[f.id]));
+};
 
 const OBS_DIR = path.join(process.env.APPDATA || "", "obs-studio");
 const WS_CONFIG = path.join(OBS_DIR, "plugin_config", "obs-websocket", "config.json");
@@ -64,16 +95,18 @@ async function runningObsPath() {
 function createObsSetup(opts) {
   const httpPort = (opts && opts.httpPort) || 8080;
   const base = `http://localhost:${httpPort}/overlay`;
+  const makeClient = (opts && opts.createClient) || (() => new OBSWebSocket());
+  const loadConfig = (opts && opts.readConfig) || readConfig;
   let obs = null;
   let connecting = null;
 
   async function connect() {
     if (obs) return obs;
     if (connecting) return connecting;
-    const cfg = readConfig();
+    const cfg = loadConfig();
     if (!cfg) throw Object.assign(new Error("OBS nao encontrado neste computador."), { code: "noObs" });
     if (cfg.server_enabled === false) throw Object.assign(new Error("O servidor WebSocket do OBS esta desligado."), { code: "wsOff" });
-    const client = new OBSWebSocket();
+    const client = makeClient();
     connecting = client
       .connect(`ws://127.0.0.1:${cfg.server_port || 4455}`, cfg.auth_required ? cfg.server_password : undefined)
       .then(() => {
@@ -105,7 +138,7 @@ function createObsSetup(opts) {
       running: false,
       connected: false,
       scene: null,
-      overlays: [...SEPARADAS, ...UNICA].map((f) => ({ id: f.id, name: f.nome, inScene: false, visible: false })),
+      overlays: [...FONTES, ...UNICA].map((f) => ({ id: f.id, name: f.nome, inScene: false, visible: false })),
       error: null,
     };
     try {
@@ -130,8 +163,9 @@ function createObsSetup(opts) {
 
   async function setup(options) {
     const unica = !!(options && options.unica);
-    const fontes = unica ? UNICA : SEPARADAS;
-    const outras = unica ? SEPARADAS : UNICA;
+    const preset = presetOf(options && options.preset);
+    const fontes = unica ? UNICA : fontesDoPreset(preset.id);
+    const outras = unica ? FONTES : UNICA;
     const client = await connect();
     const video = await client.call("GetVideoSettings");
     const esc = video.baseWidth / 1920;
@@ -144,6 +178,22 @@ function createObsSetup(opts) {
       if (existing.has(f.nome)) {
         await client.call("RemoveInput", { inputName: f.nome });
         done.push(`removida: ${f.nome}`);
+      }
+    }
+    const antes = await sceneItems(client, scene);
+    for (const nome of ANTIGAS) {
+      for (const it of antes.filter((s) => s.sourceName === nome)) {
+        await client.call("RemoveSceneItem", { sceneName: scene, sceneItemId: it.sceneItemId });
+        done.push(`removida: ${nome}`);
+      }
+    }
+    // overlays do outro preset: escondidas (o painel ainda liga cada uma)
+    if (!unica) {
+      for (const f of FONTES.filter((x) => !preset.lugar[x.id])) {
+        const it = antes.find((s) => s.sourceName === f.nome);
+        if (!it) continue;
+        await client.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: it.sceneItemId, sceneItemEnabled: false });
+        done.push(`escondida: ${f.nome}`);
       }
     }
     for (const f of fontes) {
@@ -166,16 +216,19 @@ function createObsSetup(opts) {
         }
         done.push(`atualizada: ${f.nome}`);
       } else {
-        itemId = (await client.call("CreateInput", { sceneName: scene, inputName: f.nome, inputKind: "browser_source", inputSettings: settings, sceneItemEnabled: !f.oculta })).sceneItemId;
+        itemId = (await client.call("CreateInput", { sceneName: scene, inputName: f.nome, inputKind: "browser_source", inputSettings: settings, sceneItemEnabled: true })).sceneItemId;
         done.push(`criada: ${f.nome}`);
       }
       await client.call("SetSceneItemTransform", {
         sceneName: scene,
         sceneItemId: itemId,
-        sceneItemTransform: { positionX: f.x * esc, positionY: f.y * esc, scaleX: esc, scaleY: esc },
+        // alinhamento, corte e caixa tambem: mexidos a mao, tirariam as margens do lugar
+        sceneItemTransform: {
+          positionX: f.x * esc, positionY: f.y * esc, scaleX: esc, scaleY: esc, rotation: 0,
+          alignment: 5, boundsType: "OBS_BOUNDS_NONE", cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+        },
       });
-      // a que entra escondida fica como o transmissor deixou
-      if (!f.oculta) await client.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: itemId, sceneItemEnabled: true });
+      await client.call("SetSceneItemEnabled", { sceneName: scene, sceneItemId: itemId, sceneItemEnabled: true });
     }
     // overlays acima de tudo (a captura do jogo fica embaixo)
     const items = await sceneItems(client, scene);
@@ -185,11 +238,11 @@ function createObsSetup(opts) {
       const it = items.find((s) => s.sourceName === f.nome);
       if (it) await client.call("SetSceneItemIndex", { sceneName: scene, sceneItemId: it.sceneItemId, sceneItemIndex: top - k++ });
     }
-    return { scene, canvas: `${video.baseWidth}x${video.baseHeight}`, done };
+    return { scene, canvas: `${video.baseWidth}x${video.baseHeight}`, preset: unica ? null : preset.id, count: fontes.length, done };
   }
 
   async function setVisible(id, visible) {
-    const f = [...SEPARADAS, ...UNICA].find((x) => x.id === id);
+    const f = [...FONTES, ...UNICA].find((x) => x.id === id);
     if (!f) throw new Error("Overlay desconhecida.");
     const client = await connect();
     const scene = (await client.call("GetCurrentProgramScene")).currentProgramSceneName;
@@ -229,4 +282,4 @@ function createObsSetup(opts) {
   return { status, setup, setVisible, enableWebsocket, close };
 }
 
-module.exports = { createObsSetup, SEPARADAS, UNICA };
+module.exports = { createObsSetup, FONTES, PRESETS, UNICA, presetOf, fontesDoPreset };

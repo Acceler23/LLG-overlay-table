@@ -192,7 +192,7 @@ function renderHeader() {
   const lay = (session && session.trackVariation) || "";
   const track = LLGDisplay.trackDisplay(loc, lay);
   const event =
-    season && loc ? LLGDisplay.matchEvent(rltConfig.events, [loc, `${loc} ${lay}`, track.name, `${track.name} ${track.layout}`], Date.now()) : null;
+    season && loc ? LLGDisplay.matchEvent(rltConfig.events, [loc, `${loc} ${lay}`, track.name, `${track.name} ${track.layout}`, ...(track.keys || [])], Date.now()) : null;
   let flag = null;
   if (event) {
     track.name = event.trackName || event.name || track.name;

@@ -56,7 +56,7 @@ test("nome da pista: lista do drivers-config, senao o nome do jogo arrumado", ()
   const { trackDisplay, setConfig } = require("../overlay/shared/display");
   setConfig({ trackNames: { Kansai: "Suzuka", "Interlagos Kart 1": "Kartódromo de Interlagos" } });
   try {
-    assert.deepEqual(trackDisplay("Kansai", ""), { name: "Suzuka", layout: "" });
+    assert.deepEqual(trackDisplay("Road_Atlanta", "Road_Atlanta"), { name: "Road Atlanta", layout: "" });
     assert.deepEqual(trackDisplay("kansai", "GP"), { name: "Suzuka", layout: "GP" }); // sem diferenciar maiusculas
     assert.deepEqual(trackDisplay("Interlagos", "Kart 1"), { name: "Kartódromo de Interlagos", layout: "" }); // pista + tracado
     assert.deepEqual(trackDisplay("Interlagos", "GP"), { name: "Interlagos", layout: "GP" });
@@ -205,4 +205,41 @@ test("penaltyLabel: DT e SG no AMS2, PEN com a quantidade no LMU, vazio sem puni
   assert.equal(display.penaltyLabel({ penalties: 0 }), "");
   assert.equal(display.penaltyLabel({ penaltyType: "desconhecido" }), "");
   assert.equal(display.penaltyLabel(null), "");
+});
+
+test("AMS2: pista, classe e carro pelos nomes do servidor dedicado", () => {
+  const names = require("../overlay/ams2-names.js");
+  const { trackDisplay, formatClassName, carDisplayName, flagFile, setConfig } = require("../overlay/shared/display");
+  setConfig({ ams2Tracks: names.AMS2_TRACKS, ams2ClassNames: names.AMS2_CLASS_NAMES, ams2CarNames: names.AMS2_CAR_NAMES });
+  try {
+    const t = trackDisplay("Road_Atlanta", "Road_Atlanta");
+    assert.equal(t.name, "Road Atlanta");
+    assert.equal(t.layout, "Estados Unidos");
+    assert.ok(flagFile(t.country));
+    assert.ok(t.keys.includes("road.atlanta.1998")); // tracado do RLT, para achar a etapa
+    assert.equal(trackDisplay("SpaFrancorchamps", "Spa_Francorchamps_2022").name, "Spa-Francorchamps");
+    assert.equal(formatClassName("Cat620R"), "Caterham 620R");
+    assert.equal(carDisplayName("Formula V8 Gen2 Model2"), "Renault R28");
+  } finally {
+    setConfig(null);
+  }
+  // pista que nao e do AMS2 continua como antes
+  assert.deepEqual(trackDisplay("Road_Atlanta", "Road_Atlanta"), { name: "Road Atlanta", layout: "" });
+});
+
+test("LMU: nome curto, pais e tracado das pistas da API do jogo", () => {
+  const { LMU_TRACKS } = require("../overlay/lmu-tracks.js");
+  const { trackDisplay, flagFile, setConfig } = require("../overlay/shared/display");
+  setConfig({ lmuTracks: LMU_TRACKS, trackNames: { "*Sarthe": "Le Mans", "*Fuji": "Monte Fuji" } });
+  try {
+    const t = trackDisplay("Watkins Glen International", "");
+    assert.deepEqual([t.name, t.layout, flagFile(t.country)], ["Watkins Glen", "Estados Unidos", "country/united_states_of_america.png"]);
+    assert.equal(trackDisplay("WeatherTech Raceway Laguna Seca", "").name, "Laguna Seca");
+    assert.deepEqual([trackDisplay("COTA National Circuit", "").name, trackDisplay("COTA National Circuit", "").layout], ["COTA", "National"]);
+    assert.equal(trackDisplay("Paul Ricard - ELMS", "").layout, "França"); // nome que so existe ao vivo
+    assert.equal(trackDisplay("Fuji Speedway Classic", "").name, "Monte Fuji"); // o track-names.js vale por cima
+    assert.deepEqual(trackDisplay("Pista Nova", ""), { name: "Pista Nova", layout: "" }); // fora da lista: como antes
+  } finally {
+    setConfig(null);
+  }
 });

@@ -1,0 +1,51 @@
+// overlay/lmu-tracks.js
+// GERADO por tools/build-lmu-tracks.js (lista de pistas da API do Le Mans
+// Ultimate). Nao edite aqui: para trocar um nome, use o track-names.js, que tem
+// prioridade.
+//   "nome que o jogo manda": [nome curto, pais, tracado, nome oficial]
+const LMU_TRACKS = {
+  "Algarve International Circuit": ["Portimão","Portugal","","Algarve International Circuit"],
+  "Autodromo Enzo e Dino Ferrari": ["Imola","Italy","","Autodromo Enzo e Dino Ferrari"],
+  "Autódromo José Carlos Pace": ["Interlagos","Brazil","","Autódromo José Carlos Pace"],
+  "Autodromo Nazionale Monza": ["Monza","Italy","","Autodromo Nazionale Monza"],
+  "Bahrain Endurance Circuit": ["Bahrain","Bahrain","Endurance","Bahrain International Circuit"],
+  "Bahrain International Circuit": ["Bahrain","Bahrain","","Bahrain International Circuit"],
+  "Bahrain Outer Circuit": ["Bahrain","Bahrain","Outer","Bahrain International Circuit"],
+  "Bahrain Paddock Circuit": ["Bahrain","Bahrain","Paddock","Bahrain International Circuit"],
+  "Circuit de Barcelona": ["Barcelona","Spain","","Circuit de Barcelona"],
+  "Circuit de la Sarthe": ["Le Mans","France","","Circuit de la Sarthe"],
+  "Circuit de la Sarthe Mulsanne": ["Le Mans","France","Mulsanne","Circuit de la Sarthe"],
+  "Circuit de Spa-Francorchamps": ["Spa-Francorchamps","Belgium","","Circuit de Spa-Francorchamps"],
+  "Circuit de Spa-Francorchamps Endurance": ["Spa-Francorchamps","Belgium","Endurance","Circuit de Spa-Francorchamps"],
+  "Circuit of the Americas": ["COTA","United States Of America","","Circuit of the Americas"],
+  "COTA National Circuit": ["COTA","United States Of America","National","Circuit of the Americas"],
+  "Daytona International Speedway": ["Daytona","United States Of America","","Daytona International Speedway"],
+  "Daytona International Speedway Road Course": ["Daytona","United States Of America","","Daytona International Speedway"],
+  "Fuji Speedway": ["Fuji","Japan","","Fuji Speedway"],
+  "Fuji Speedway Classic": ["Fuji","Japan","Classic","Fuji Speedway"],
+  "Grand Prix of Long Beach": ["Long Beach","United States Of America","","Grand Prix of Long Beach"],
+  "Indianapolis Motor Speedway": ["Indianapolis","United States Of America","","Indianapolis Motor Speedway"],
+  "Indianapolis Road Course": ["Indianapolis","United States Of America","","Indianapolis Motor Speedway"],
+  "Lusail International Circuit": ["Lusail","Qatar","","Lusail International Circuit"],
+  "Lusail Short Circuit": ["Lusail","Qatar","Short","Lusail International Circuit"],
+  "Michelin Raceway Road Atlanta": ["Road Atlanta","United States Of America","","Michelin Raceway Road Atlanta"],
+  "Monza Curva Grande Circuit": ["Monza","Italy","Curva Grande","Autodromo Nazionale Monza"],
+  "Paul Ricard - 1A": ["Paul Ricard","France","1A","Paul Ricard Circuit"],
+  "Paul Ricard - 1A-V2": ["Paul Ricard","France","1A-V2","Paul Ricard Circuit"],
+  "Paul Ricard - 1A-V2-Short": ["Paul Ricard","France","1A-V2 Short","Paul Ricard Circuit"],
+  "Paul Ricard - 3A": ["Paul Ricard","France","3A","Paul Ricard Circuit"],
+  "Paul Ricard - ELMS": ["Paul Ricard","France","","Paul Ricard Circuit"],
+  "Paul Ricard Circuit": ["Paul Ricard","France","","Paul Ricard Circuit"],
+  "Sebring International Raceway": ["Sebring","United States Of America","","Sebring International Raceway"],
+  "Sebring School Circuit": ["Sebring","United States Of America","School","Sebring International Raceway"],
+  "Silverstone Circuit": ["Silverstone","United Kingdom","","Silverstone Circuit"],
+  "Silverstone Grand Prix Circuit - ELMS": ["Silverstone","United Kingdom","","Silverstone Circuit"],
+  "Silverstone International Circuit": ["Silverstone","United Kingdom","International","Silverstone Circuit"],
+  "Silverstone National Circuit": ["Silverstone","United Kingdom","National","Silverstone Circuit"],
+  "Watkins Glen": ["Watkins Glen","United States Of America","","Watkins Glen"],
+  "Watkins Glen International": ["Watkins Glen","United States Of America","","Watkins Glen"],
+  "Watkins Glen Short": ["Watkins Glen","United States Of America","Short","Watkins Glen"],
+  "WeatherTech Raceway Laguna Seca": ["Laguna Seca","United States Of America","","WeatherTech Raceway Laguna Seca"],
+};
+
+if (typeof module === "object" && module.exports) module.exports = { LMU_TRACKS };

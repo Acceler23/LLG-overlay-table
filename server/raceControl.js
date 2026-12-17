@@ -629,15 +629,15 @@ function createRaceControl(settings, opts = {}) {
   }
 
   // Leva o replay ao momento. Quem esta dirigindo nao entra no replay por engano.
-  async function replayJump(token, et) {
+  async function replayJump(token, et, name) {
     if (!allowed(token)) return { ok: false, error: "Aba bloqueada" };
     const time = Number(et);
     if (!Number.isFinite(time) || time < 0) return { ok: false, error: "Momento inválido" };
     const me = lastLmu && (lastLmu.standings || []).find((e) => e && e.isPlayer);
     const v = me ? speedKmh(me) : null;
     if (!game.isReplayActive() && v != null && v > REPLAY_MAX_KMH) return { ok: false, error: "Seu carro está andando: pare antes de abrir o replay" };
-    await game.jump(time);
-    return status();
+    const focused = await game.jump(time, name ? String(name) : "");
+    return Object.assign({}, status(), { replayFocused: focused !== false });
   }
 
   async function replayExit(token) {

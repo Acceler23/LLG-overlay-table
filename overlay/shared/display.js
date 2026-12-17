@@ -24,6 +24,11 @@
       accClassNames: typeof ACC_CLASS_NAMES !== "undefined" ? ACC_CLASS_NAMES : {},
       acClassNames: typeof AC_CLASS_NAMES !== "undefined" ? AC_CLASS_NAMES : {},
       trackNames: typeof TRACK_NAMES !== "undefined" ? TRACK_NAMES : {},
+      // nomes internos do AMS2 (ams2-names.js, gerado da lista do servidor dedicado)
+      ams2Tracks: typeof AMS2_TRACKS !== "undefined" ? AMS2_TRACKS : {},
+      lmuTracks: typeof LMU_TRACKS !== "undefined" ? LMU_TRACKS : {}, // lmu-tracks.js, gerado da API do LMU
+      ams2ClassNames: typeof AMS2_CLASS_NAMES !== "undefined" ? AMS2_CLASS_NAMES : {},
+      ams2CarNames: typeof AMS2_CAR_NAMES !== "undefined" ? AMS2_CAR_NAMES : {},
     };
   }
 
@@ -42,11 +47,15 @@
     return c;
   }
 
-  // "GT3_Gen2_LD" -> "GT3 Gen2"; CLASS_NAME_OVERRIDES tem prioridade.
+  // "GT3_Gen2_LD" -> "GT3 Gen2"; CLASS_NAME_OVERRIDES tem prioridade, depois
+  // o nome oficial da classe no AMS2 ("StockCarV8_2020" -> "Stock Car Brasil 2020").
   function formatClassName(raw) {
     if (!raw) return raw;
-    const overrides = config().classNameOverrides || {};
+    const cfg = config();
+    const overrides = cfg.classNameOverrides || {};
     if (overrides[raw]) return overrides[raw];
+    const ams2 = cfg.ams2ClassNames || {};
+    if (ams2[raw]) return ams2[raw];
     return String(raw)
       .replace(/_(LD|HD|SW)(?=_|$)/gi, "") // sufixos tecnicos que nao fazem parte do nome
       .replace(/_/g, " ")
@@ -96,10 +105,14 @@
   // Nome do carro para mostrar: sem o sufixo de configuracao aerodinamica que
   // o jogo poe no nome ("... - Low Downforce", "... - High Downforce",
   // "... - Speedway").
+  // Carros que o AMS2 lista com nome generico ("Formula Retro Gen2 Model4")
+  // viram o nome de verdade ("Brabham Cosworth BT49").
   function carDisplayName(carName) {
-    return String(carName || "")
+    const name = String(carName || "")
       .replace(/\s*-\s*(low downforce|high downforce|speedway)\s*$/i, "")
       .trim();
+    const real = (config().ams2CarNames || {})[name];
+    return real || name;
   }
 
   function manufacturerName(carName) {
@@ -234,8 +247,25 @@
     };
     const loc = String(location || "").trim();
     const lay = String(variation || "").trim();
+    // AMS2: o tracado e o id interno da pista ("Road_Atlanta"); a lista do
+    // servidor dedicado da o nome da pista, o pais (vai na segunda linha, com
+    // a bandeira) e o tracado do RLT (ajuda a achar a etapa da temporada)
+    const ams2 = lay ? (config().ams2Tracks || {})[lay] : null;
+    const extra = ams2 ? { country: ams2[1] || "", keys: [ams2[0], ams2[2]].filter(Boolean) } : {};
     const full = lay ? lookup(`${loc} ${lay}`) : null;
-    if (full != null) return { name: full, layout: "" };
+    if (full != null) return Object.assign({ name: full, layout: ams2 ? countryName(extra.country) : "" }, extra);
+    if (ams2) {
+      const own = lookup(loc) || contains(loc) || lookup(ams2[0]) || contains(ams2[0]);
+      return Object.assign({ name: own != null ? own : ams2[0], layout: countryName(extra.country) }, extra);
+    }
+    // LMU: o nome que o jogo manda ("Watkins Glen International") -> nome curto,
+    // pais e tracado; o track-names.js vale por cima
+    const lmu = lay ? null : (config().lmuTracks || {})[loc];
+    if (lmu) {
+      const [short, country, variant, venue] = lmu;
+      const own = [lookup(loc), contains(loc), lookup(venue), contains(venue)].find((n) => n != null);
+      return { name: own != null ? own : short, layout: variant || countryName(country), country, keys: [short, venue] };
+    }
     let mapped = lookup(loc);
     if (mapped == null) mapped = contains(loc);
     // sem entrada na lista, o ano no fim tambem sai do nome ("Nurburgring_2020" -> "Nurburgring")
@@ -331,6 +361,7 @@
     monaco: "Mônaco", switzerland: "Suíça", "czech republic": "República Tcheca", turkey: "Turquia", russia: "Rússia", japan: "Japão", china: "China",
     australia: "Austrália", "south africa": "África do Sul", bahrain: "Bahrein", "saudi arabia": "Arábia Saudita", "united arab emirates": "Emirados Árabes",
     uae: "Emirados Árabes", qatar: "Catar", singapore: "Singapura", malaysia: "Malásia", azerbaijan: "Azerbaijão", uruguay: "Uruguai", chile: "Chile",
+    norway: "Noruega", ecuador: "Equador", finland: "Finlândia",
   };
 
   // Arquivo da bandeira no repositorio de imagens (pasta country/): o nome do

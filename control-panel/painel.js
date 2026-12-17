@@ -697,7 +697,6 @@
     ["tabela", "Tabela"],
     ["card", "Driver card"],
     ["mapa", "Mapa"],
-    ["gforce", "G-force"],
     ["lideres", "Líderes"],
     ["barra", "Barra"],
   ];
@@ -729,7 +728,7 @@
     chip.title = sit.texto;
     if (tela === "transmissao") chip.hidden = !(obs && obs.installed);
 
-    // ao vivo: os quatro botoes das overlays, ou um botao grande que resolve o OBS
+    // ao vivo: os botoes das overlays, ou um botao grande que resolve o OBS
     const box = $("overlayTiles");
     if (sit.cls !== "ok") {
       const b = document.createElement("button");
@@ -766,6 +765,8 @@
       );
     }
     $("obsAjStatus").textContent = sit.texto + (sit.ajuda ? " · " + sit.ajuda : "");
+    // o ultimo preset montado fica em destaque
+    document.querySelectorAll("[data-obs-preset]").forEach((b) => b.classList.toggle("primary", !!obs && b.dataset.obsPreset === obs.preset));
     renderPreparar();
   }
 
@@ -784,15 +785,16 @@
     lerObs();
   }
 
-  window.obsMontar = async function () {
+  window.obsMontar = async function (preset) {
     $("obsAjStatus").textContent = "Montando…";
     try {
-      const r = await api("POST", "/obs/setup", {});
-      $("obsAjStatus").textContent = `Pronto: ${r.done.length} overlays na cena "${r.scene}".`;
+      const r = await api("POST", "/obs/setup", { preset });
+      await lerObs();
+      $("obsAjStatus").textContent = `Pronto: ${r.count} overlays na cena "${r.scene}".`;
     } catch (err) {
+      await lerObs();
       $("obsAjStatus").textContent = "Não deu: " + err.message;
     }
-    lerObs();
   };
 
   window.abaTx = function (aba) {

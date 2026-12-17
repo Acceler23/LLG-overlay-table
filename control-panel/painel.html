@@ -109,10 +109,10 @@
         <div class="tile big" id="tileLinks">
           <span class="t">Links das overlays</span>
           <div class="ovlist">
-            <div class="ovrow linkrow"><span><b>Tabela</b><small>Posições e pontos</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('tabela', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('tabela', 'abrir', this)">Abrir</button></span></div>
-            <div class="ovrow linkrow"><span><b>Telemetria</b><small>Pedais e volante</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('telemetria', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('telemetria', 'abrir', this)">Abrir</button></span></div>
-            <div class="ovrow linkrow"><span><b>Força G</b><small>Círculo de forças</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('gforce', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('gforce', 'abrir', this)">Abrir</button></span></div>
-            <div class="ovrow linkrow"><span><b>Tabela completa</b><small>Todos os carros e o log</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('completa', 'copiar', this)">Copiar</button><button class="btn sm" onclick="ir('completa')">Opções</button></span></div>
+            <div class="ovrow linkrow"><span><b>Tabela</b><small>Posições e pontos · 340×620</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('tabela', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('tabela', 'abrir', this)">Abrir</button></span></div>
+            <div class="ovrow linkrow"><span><b>Telemetria</b><small>Pedais e volante · 460×150</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('telemetria', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('telemetria', 'abrir', this)">Abrir</button></span></div>
+            <div class="ovrow linkrow"><span><b>Força G</b><small>Círculo de forças · 300×350</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('gforce', 'copiar', this)">Copiar</button><button class="btn sm" onclick="linkPiloto('gforce', 'abrir', this)">Abrir</button></span></div>
+            <div class="ovrow linkrow"><span><b>Tabela completa</b><small>Todos os carros e o log · 1920×1080</small></span><span class="linkbtns"><button class="btn sm" onclick="linkPiloto('completa', 'copiar', this)">Copiar</button><button class="btn sm" onclick="ir('completa')">Opções</button></span></div>
           </div>
         </div>
       </div>
@@ -146,7 +146,7 @@
     <section class="screen" data-screen="completa" data-title="Tabela completa">
       <p class="hint">Todos os carros com as colunas lado a lado (posição, classe, equipe, intervalos, voltas e stint) e, à direita, o log da corrida (ultrapassagens, melhores voltas, box, punições). Para outro monitor enquanto pilota, para o navegador ou como fonte do OBS.</p>
       <div class="card">
-        <div class="row"><input id="linkFull" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkFull')">Copiar</button><button class="btn primary" onclick="abrirCompleta()">Abrir no navegador</button></div>
+        <div class="row"><span class="lbl">Link · 1920×1080</span><input id="linkFull" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkFull')">Copiar</button><button class="btn primary" onclick="abrirCompleta()">Abrir no navegador</button></div>
         <label class="check row"><input id="fullCenter" type="checkbox" onchange="setFullCenter(this.checked)" /> Manter o piloto em foco no meio da tabela</label>
         <div class="row wrap">
           <button class="btn" onclick="send('overlay.fullScroll', { dir: -1 })">▲ Subir</button>
@@ -259,8 +259,8 @@
                 <button class="btn" onclick="resetOverlay('gforce')">Força G: posição e tamanho padrão</button>
               </div>
               <p class="lead" style="margin-top:16px">Em outro monitor, no celular ou no OBS:</p>
-              <div class="row"><span class="lbl">Tabela</span><input id="linkDriver" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkDriver')">Copiar</button></div>
-              <div class="row"><span class="lbl">Telemetria</span><input id="linkTelemetria" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTelemetria')">Copiar</button></div>
+              <div class="row"><span class="lbl">Tabela · 340×620</span><input id="linkDriver" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkDriver')">Copiar</button></div>
+              <div class="row"><span class="lbl">Telemetria · 460×150</span><input id="linkTelemetria" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTelemetria')">Copiar</button></div>
             </div>
 
             <!-- controles do painel antigo que o panel.js ainda preenche: ficam escondidos -->
@@ -318,9 +318,10 @@
 
             <div class="card" id="aj-obs">
               <h3>OBS</h3>
-              <p class="lead" id="obsAjHelp">Monta as quatro overlays na cena atual do OBS, no tamanho e no lugar certos, acima do jogo. Rodar de novo só corrige o que mudou.</p>
+              <p class="lead" id="obsAjHelp">Escolha um preset para montar na cena atual do OBS, no tamanho e no lugar certos, acima do jogo. <b>Table Lateral</b>: tabela, driver card e mapa. <b>Tabela Superior</b>: líderes, driver card e barra de posições. Montar o outro esconde as overlays do anterior nessa cena; rodar de novo só corrige o que mudou.</p>
               <div class="row wrap">
-                <button class="btn primary" onclick="obsMontar()">Montar no OBS</button>
+                <button class="btn" data-obs-preset="lateral" onclick="obsMontar('lateral')">Montar Table Lateral</button>
+                <button class="btn" data-obs-preset="superior" onclick="obsMontar('superior')">Montar Tabela Superior</button>
                 <a href="/panel/previa.html" target="_blank"><button class="btn" type="button">Ver prévia da transmissão</button></a>
               </div>
               <div class="muted" id="obsAjStatus"></div>
@@ -349,6 +350,8 @@
               <label class="check row"><input id="altEnabled" type="checkbox" onchange="setAlternate()" /> Alternar as colunas sozinho</label>
               <div class="row"><span class="lbl">Rodízio da tabela</span><input id="rotSeconds" type="range" min="4" max="30" step="1" value="10" oninput="showRotateSeconds(this.value)" onchange="setRotateSeconds(this.value)" /><span id="rotSecondsVal" class="val">10 s</span></div>
               <label class="check row"><input id="rotManual" type="checkbox" onchange="setRotateSeconds()" /> Rodízio manual (a página só vira no botão Rodízio, em Ao vivo)</label>
+              <label class="check row"><input id="sponsorsOn" type="checkbox" checked onchange="setSponsors(this.checked)" /> Patrocinadores na tabela (faixa no pé, só com até 20 carros) e no letreiro dos líderes</label>
+              <div class="muted" id="sponsorsStatus"></div>
               <div class="row"><span class="lbl">Tempo em cada coluna</span><input id="altSeconds" type="range" min="5" max="120" step="5" value="20" oninput="showAlternateSeconds(this.value)" onchange="setAlternate()" /><span id="altSecondsVal" class="val">20 s</span></div>
             </div>
 
@@ -356,7 +359,7 @@
               <h3>Visual</h3>
               <div class="row"><span class="lbl">Fundo da tabela</span><input id="opTable" type="range" min="0" max="100" value="100" oninput="setOpacity('table', this.value)" /><span id="opTableVal" class="val">100%</span></div>
               <div class="row"><span class="lbl">Linhas da tabela</span><input id="opRows" type="range" min="0" max="100" value="100" oninput="setOpacity('rows', this.value)" /><span id="opRowsVal" class="val">100%</span></div>
-              <div class="row"><span class="lbl">Mapa</span><input id="opMap" type="range" min="0" max="100" value="100" oninput="setOpacity('map', this.value)" /><span id="opMapVal" class="val">100%</span></div>
+              <div class="row"><span class="lbl">Mapa · 420×400</span><input id="opMap" type="range" min="0" max="100" value="100" oninput="setOpacity('map', this.value)" /><span id="opMapVal" class="val">100%</span></div>
               <div class="row"><span class="lbl">Cor da equipe</span><input id="teamTint" type="range" min="0" max="100" value="50" oninput="setTeamTint(this.value)" /><span id="teamTintVal" class="val">50%</span></div>
               <label class="check row"><input id="logoCar" type="checkbox" onchange="setLogoMode(this.checked ? 'car' : 'team')" /> Logo do carro em vez do logo da equipe (tabela da live e driver card)</label>
             </div>
@@ -390,13 +393,13 @@
 
             <div class="card" id="aj-links">
               <h3>Links das overlays</h3>
-              <p class="lead">Para montar o OBS à mão ou abrir noutro PC. Tamanhos: tabela 880×1080, card 560×210, mapa 420×400, G-force 300×420, líderes 1300×130, barra 1920×48 (ponta a ponta, no pé da tela).</p>
-              <div class="row"><span class="lbl">Tabela</span><input id="linkTable" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTable')">Copiar</button></div>
-              <div class="row"><span class="lbl">Driver card</span><input id="linkCard" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkCard')">Copiar</button></div>
-              <div class="row"><span class="lbl">Mapa</span><input id="linkMap" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkMap')">Copiar</button></div>
-              <div class="row"><span class="lbl">Líderes</span><input id="linkLeaders" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkLeaders')">Copiar</button></div>
-              <div class="row"><span class="lbl">Barra</span><input id="linkTicker" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTicker')">Copiar</button></div>
-              <div class="row"><span class="lbl">Tabela completa</span><button class="btn" onclick="ir('completa')">Link e opções da tabela completa</button></div>
+              <p class="lead">Para montar o OBS à mão ou abrir noutro PC. Ao lado de cada nome, o tamanho recomendado da fonte de navegador (largura×altura, em tela 1080p). A barra vai de ponta a ponta, no pé da tela. Para testar sem jogo, acrescente <b>?demo=1</b> ao link (corrida de exemplo com 22 carros; <b>?demo=1&amp;cars=16</b> para menos carros).</p>
+              <div class="row"><span class="lbl">Tabela · 880×1080</span><input id="linkTable" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTable')">Copiar</button></div>
+              <div class="row"><span class="lbl">Driver card · 560×210</span><input id="linkCard" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkCard')">Copiar</button></div>
+              <div class="row"><span class="lbl">Mapa · 420×400</span><input id="linkMap" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkMap')">Copiar</button></div>
+              <div class="row"><span class="lbl">Líderes · 1300×130</span><input id="linkLeaders" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkLeaders')">Copiar</button></div>
+              <div class="row"><span class="lbl">Barra · 1920×48</span><input id="linkTicker" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTicker')">Copiar</button></div>
+              <div class="row"><span class="lbl">Tabela completa · 1920×1080</span><button class="btn" onclick="ir('completa')">Link e opções da tabela completa</button></div>
             </div>
           </div>
 
@@ -521,9 +524,7 @@
             </div>
             <div class="card">
               <h3>rFactor 2</h3>
-              <p class="lead">O rF2 precisa do plugin rF2SharedMemoryMapPlugin para a overlay ler o jogo. Instale com o jogo fechado: um plugin que já está no jogo não é trocado, e a configuração dos plugins é copiada antes.</p>
-              <div class="row"><button id="rf2InstallBtn" class="btn" onclick="installRf2Plugin()">Instalar o plugin no rFactor 2</button></div>
-              <div class="muted" id="rf2InstallStatus"></div>
+              <p class="lead">O rF2 precisa do plugin rF2SharedMemoryMapPlugin (The Iron Wolf) instalado no jogo para a overlay ler os dados. O aplicativo não mexe no jogo: instale à mão, seguindo as instruções do autor em github.com/TheIronWolfModding/rF2SharedMemoryMapPlugin.</p>
             </div>
             <div class="card">
               <h3>Assetto Corsa (o primeiro)</h3>

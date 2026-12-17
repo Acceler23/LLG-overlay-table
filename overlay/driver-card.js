@@ -1,5 +1,13 @@
 const WS_URL = `ws://${location.hostname}:${location.port || 8080}/ws`;
 
+// ?base=12: o cartao encosta embaixo, a 12 px do fim da fonte, seja qual for a
+// altura dele (a margem no OBS fica certa). Sem o parametro: no alto, como sempre.
+const BASE_PX = Number(new URLSearchParams(location.search).get("base"));
+if (BASE_PX > 0) {
+  Object.assign(document.body.style, { boxSizing: "border-box", height: "100vh", display: "flex", flexDirection: "column", justifyContent: "flex-end", paddingBottom: `${BASE_PX}px` });
+  document.getElementById("card").style.flexShrink = "0";
+}
+
 let rltConfig = null;
 let latestStandings = [];
 let latestSessionState = null; // 1 treino, 2 teste, 3 classificacao, 5 corrida, 6 time attack

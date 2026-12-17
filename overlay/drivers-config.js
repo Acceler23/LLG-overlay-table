@@ -199,6 +199,7 @@ const CLASS_COLORS = {
   "LMDh": "#3f4349",
   "Hypercars": "#eaca62", // AMS2: hipercarros de rua
   "Hypercar": "#aa0000", // LMU: classe Hypercar (LMH/LMDh), ver LMU_CLASS_NAMES
+  "Innovative": "#000000", // LMU: Garage 56 (Camaro ZL1 da Hendrick)
   "LMP1_05": "#f22a3e",
   "LMP1": "#f22a3e",
   "LMP2_05": "#e5e25c",
@@ -305,6 +306,7 @@ const CAR_LOGOS = {
   "MetalMoro AJR Gen2 Chevrolet": "chevrolet.png",
   "Camaro SafetyCar": "chevrolet.png",
   "ARC Camaro": "chevrolet.png",
+  "*Camaro": "chevrolet.png", // LMU: Camaro ZL1 (Garage 56)
   "Copa Montana": "chevrolet.png",
   //Dallara
   "Dallara": "dallara.png",
@@ -431,8 +433,14 @@ const RLT_INGAME_MAP = {
 //       "*WRT": "wrt.png",      pega "BMW M Team WRT"
 const TEAM_LOGO_OVERRIDES = {
   "E.C.H.O": "echo.png",
+  "E.C.H.O.": "echo.png",
   "Apex": "apex_racing.png",
   "Heat": "heat_racing.png",
+  "Overtake": "overtake_simracing.png",
+  "Calangos": "calango.png",
+  "Martins": "team_martins.png",
+  "VTT": "vtt_motorsport.png",
+  "DIMA": "dima_racing.png",
 };
 
 // Pontos por posicao de chegada, usados na coluna "Pts proj." da tela de
@@ -465,6 +473,8 @@ const LMU_CLASS_NAMES = {
   "GT3": "LMGT3",
   "LMP2": "LMP2",
   "GTE": "LMGTE",
+  "Innovative": "Innovative", // Garage 56 (Camaro ZL1)
+  "Innov": "Innovative",
 };
 
 // Assetto Corsa Competizione: classe que o programa da a cada carro -> nome

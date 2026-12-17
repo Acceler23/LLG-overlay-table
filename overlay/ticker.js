@@ -13,6 +13,8 @@ const SPEED = Math.max(10, Math.min(600, Number(params.get("speed")) || 90)); //
 
 const trackEl = document.getElementById("tkTrack");
 let cars = [];
+let classPos = []; // posicao de cada carro dentro da classe (mesma ordem de cars)
+let multiClass = false;
 let copies = 0;
 let count = 0;
 let offset = 0; // quanto a barra ja andou (px, negativo)
@@ -51,7 +53,8 @@ function fill(el, e, i) {
   const num = el.querySelector(".tk-num");
   const key = feed.groupKey(e, cars);
   const color = feed.classColor(key);
-  const n = feed.carNumber(e);
+  // com mais de uma classe, a posicao na classe; com uma so, o numero do carro
+  const n = multiClass ? String(classPos[i]) : feed.carNumber(e);
   num.textContent = n || feed.classLabel(key).slice(0, 4);
   num.style.background = color;
   num.style.color = LLGColors.readableOnColor(color);
@@ -73,6 +76,13 @@ function renderNow() {
   cars = feed.cars();
   document.body.classList.toggle("no-session", !cars.length);
   if (!cars.length) return;
+  const seen = {};
+  classPos = cars.map((e) => {
+    const key = feed.groupKey(e, cars);
+    seen[key] = (seen[key] || 0) + 1;
+    return seen[key];
+  });
+  multiClass = Object.keys(seen).length > 1;
   rebuild(cars.length);
   const items = trackEl.children;
   for (let k = 0; k < items.length; k++) fill(items[k], cars[k % cars.length], k % cars.length);

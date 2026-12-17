@@ -1,5 +1,14 @@
 const params = new URLSearchParams(location.search);
 const DEMO = params.get("demo") === "1";
+// ?altura=1040: a tabela inteira (com a etiqueta da pista e o relogio) encolhe para
+// a tabela cheia, de 22 linhas e 1066 px, caber nessa altura. Por transform: as
+// medidas em px daqui para baixo nao mudam.
+const FULL_TABLE_PX = 1066;
+const FIT_H = Number(params.get("altura"));
+if (FIT_H >= 300 && FIT_H < FULL_TABLE_PX) {
+  document.body.style.transformOrigin = "0 0";
+  document.body.style.transform = `scale(${FIT_H / FULL_TABLE_PX})`;
+}
 
 const WS_URL = `ws://${location.hostname}:${location.port || 8080}/ws`;
 
@@ -339,6 +348,15 @@ const SAFETY_H = 6; // bordas da tabela (com o cabecalho de 94 px, 22 linhas dao
 // so aparece quando cabe dentro de MAX_TABLE_H junto com as linhas da tela
 // (com 22 pilotos numa classe so, a tabela fica completa e o rodape some).
 const FOOTER_H = 32;
+// Patrocinadores (shared/sponsors.js): faixa no pe da tabela, da altura de 2
+// linhas (.sponsor-bar: 85 + 2 de borda e 1 de folga), so quando todos os
+// carros cabem junto com ela (ate 20 numa classe so). Com mais carros, e na
+// tela de pontuacao, a tabela fica sem patrocinio (o letreiro dos lideres
+// continua mostrando).
+const SPONSOR_H = 88;
+const SPONSOR_SWITCH_MS = 8000;
+let sponsorOn = false; // a faixa do pe esta na tela (tira 2 linhas dos pilotos)
+let sponsorIdx = 0;
 let weatherData = false; // o jogo informa o clima (AMS2, LMU)
 let rotateTick = 0;
 let lastRotateDrawn = 0; // tique do rodizio no ultimo desenho da tabela
@@ -358,8 +376,14 @@ try {
   rotateManual = localStorage.getItem("rotateManual") === "1";
 } catch (_) {}
 
+// altura para as linhas: a tabela inteira menos o cabecalho, as bordas e a
+// faixa de patrocinadores (se estiver na tela)
+function tableBodyH() {
+  return MAX_TABLE_H - TITLE_H - COL_HEADER_H - SAFETY_H - (sponsorOn ? SPONSOR_H : 0);
+}
+
 function maxDriverSlots() {
-  return Math.max(1, Math.floor((MAX_TABLE_H - TITLE_H - COL_HEADER_H - SAFETY_H) / ROW_H));
+  return Math.max(1, Math.floor(tableBodyH() / ROW_H));
 }
 
 // Pagina do rodizio sempre cheia e na ordem: a ultima pagina termina no ultimo
@@ -386,7 +410,7 @@ function slotsPerClass(groups) {
   const n = classes.length;
   if (n === 0) return {};
 
-  const available = MAX_TABLE_H - TITLE_H - COL_HEADER_H - SAFETY_H;
+  const available = tableBodyH();
   const minCost = n * (CLASS_HDR_H + ROW_H);
   let extra = Math.floor((available - minCost) / ROW_H);
   if (extra < 0) extra = 0;
@@ -795,6 +819,9 @@ function applyOverlayCommand(name, payload = {}) {
   } else if (name === "overlay.setRotateSeconds") {
     setRotateSeconds(payload.value, payload.manual);
     return;
+  } else if (name === "overlay.sponsorsChanged") {
+    sponsors.refresh();
+    return;
   } else if (name === "overlay.rotateNext" || name === "overlay.rotatePrev") {
     stepRotate(name === "overlay.rotatePrev" ? -1 : 1);
     return;
@@ -890,7 +917,7 @@ function updateHeaderBrand() {
   const event = season
     ? LLGDisplay.matchEvent(
         rltConfig.events,
-        [latestTrack.location, `${latestTrack.location} ${latestTrack.variation}`, track.name, `${track.name} ${track.layout}`],
+        [latestTrack.location, `${latestTrack.location} ${latestTrack.variation}`, track.name, `${track.name} ${track.layout}`, ...(track.keys || [])],
         Date.now()
       )
     : null;
@@ -904,6 +931,9 @@ function updateHeaderBrand() {
       flag = LLGDisplay.flagFile(event.country);
     }
     if (event.round != null) subtitle = [subtitle, `Etapa ${event.round}`].filter(Boolean).join(" · ");
+  } else if (track.country) {
+    // AMS2 sem etapa do RLT: o pais da lista do servidor dedicado (ams2-names.js)
+    flag = LLGDisplay.flagFile(track.country);
   }
   // bandeira do pais (repositorio de imagens, pasta country/), ao lado do nome
   const flagEl = document.getElementById("trackFlag");
@@ -1172,6 +1202,7 @@ function setTeamLogoOverride(teamName, file) {
 function rltTeamName(entry) {
   const info = rltLookup(entry);
   if (info && info.teamName) return info.teamName;
+  if (DEMO && entry.teamName) return entry.teamName; // demo: as equipes da corrida de exemplo
   if (rltConfig && Array.isArray(rltConfig.standingsRows)) {
     const keys = nameCandidates(entry.name || "").filter(Boolean);
     for (const row of rltConfig.standingsRows) {
@@ -1762,6 +1793,7 @@ function buildStandingsDisplayList(standings) {
 }
 
 function renderStandings(standings) {
+  placeSponsor(false); // pontuacao: sem a faixa
   const container = document.getElementById("rows");
   const pageLabel = document.getElementById("pageLabel");
   const rightLabel = document.getElementById("rightColumnLabel");
@@ -2216,7 +2248,12 @@ function renderTable(standings) {
   const isClassMode = currentPageMode(standings) !== "Geral";
   const showLapHighlight = RIGHT_COLUMN_MODES[rightColumnIndex] === "Última volta" || RIGHT_COLUMN_MODES[rightColumnIndex] === "Melhor volta";
 
+  // patrocinio: monta sem a faixa; se ninguem ficou de fora (sem rodizio) e
+  // ainda sobram 2 linhas, a faixa entra no pe. Senao, fica sem.
+  sponsorOn = false;
   const displayList = buildDisplayList(standings);
+  const fitsFooter = sponsors.list.length > 0 && !displayList.some((it) => it.rotating) && displayList.length <= maxDriverSlots() - SPONSOR_H / ROW_H;
+  placeSponsor(fitsFooter);
   const container = document.getElementById("rows");
 
   const bestOverallFastest = (() => {
@@ -2688,18 +2725,37 @@ function stepRotate(dir) {
   if (!rotateManual) startRotate();
 }
 
-if (DEMO) {
-  latestStandings = [
-    { position: 1, name: "Willian Garcia[PRO]", carClass: "GT3_LD", carName: "Mercedes-AMG GT3 Evo", currentLap: 8, lapsCompleted: 7, lastLapMs: 82345, fastestLapMs: 81900, totalDistance: 32000, speedMs: 55 },
-    { position: 2, name: "Luís Guimarães[PRO]", carClass: "GT3_LD", carName: "Ferrari 488 GT3 Evo 2020", currentLap: 8, lapsCompleted: 7, lastLapMs: 82890, fastestLapMs: 82100, totalDistance: 31940, speedMs: 54 },
-    { position: 3, name: "Ader Fernando", carClass: "GT3_LD", carName: "Porsche 911 GT3 R (991.2)", currentLap: 8, lapsCompleted: 7, lastLapMs: 83210, fastestLapMs: 82750, totalDistance: 31800, speedMs: 53, isPlayer: true },
-    { position: 4, name: "Leandro Santos[AM]", carClass: "GT4_HD", carName: "McLaren 570S GT4", currentLap: 7, lapsCompleted: 6, lastLapMs: 83500, fastestLapMs: 83100, totalDistance: 27500, speedMs: 51 },
-    { position: 5, name: "Catroi[Pro]", carClass: "GT4_HD", carName: "Aston Martin Vantage GT4", currentLap: 7, lapsCompleted: 6, lastLapMs: 83790, fastestLapMs: 83400, totalDistance: 27300, speedMs: 50 },
-  ];
-  latestStandings.forEach((e) => {
-    e.startPosition = e.position;
-  });
-  render(latestStandings);
-} else {
-  connect();
+// ---- patrocinadores no pe da tabela ----
+const sponsors = LLGSponsors.create({
+  onChange: () => {
+    sponsorIdx = 0;
+    showSponsor();
+    if (latestStandings.length) render(latestStandings);
+    else placeSponsor(false);
+  },
+});
+const sponsorPlates = () => [document.getElementById("sponsorPlate")];
+// footer: a faixa cabe no pe (sem patrocinador ligado, nunca aparece)
+function placeSponsor(footer) {
+  sponsorOn = sponsors.list.length > 0 && !!footer;
+  document.getElementById("sponsorBar").hidden = !sponsorOn;
 }
+function showSponsor() {
+  const list = sponsors.list;
+  const cur = list.length ? list[sponsorIdx % list.length] : null;
+  sponsorPlates().forEach((plate) => sponsors.show(plate, cur));
+}
+setInterval(() => {
+  const n = sponsors.list.length;
+  if (n < 2) return;
+  sponsorPlates().forEach((p) => p.classList.add("fade"));
+  setTimeout(() => {
+    sponsorIdx = LLGSponsors.nextIndex(sponsorIdx, n);
+    showSponsor();
+    sponsorPlates().forEach((p) => p.classList.remove("fade"));
+  }, 300);
+}, SPONSOR_SWITCH_MS);
+sponsors.start();
+
+// ?demo=1: a corrida de exemplo vem de shared/demofeed.js, pelo mesmo caminho do jogo
+connect();

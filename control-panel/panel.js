@@ -872,52 +872,29 @@ async function installAcApp() {
   btn.disabled = false;
 }
 
-// rFactor 2: plugin da memoria compartilhada (estado ao abrir; instala so pelo botao)
-function showRf2Plugin(st) {
-  const btn = document.getElementById("rf2InstallBtn");
-  const status = document.getElementById("rf2InstallStatus");
-  if (!btn || !status || !st) return;
-  if (!st.found) {
-    status.textContent = "rFactor 2 não encontrado nas bibliotecas da Steam.";
-    btn.disabled = true;
-    return;
-  }
-  const ready = st.installed && st.enabled;
-  status.textContent = ready
-    ? `Plugin instalado${st.version ? " (versão " + st.version + ")" : ""} e ligado em ${st.gameDir}. Nada a fazer.`
-    : st.installed
-      ? `Plugin instalado${st.version ? " (versão " + st.version + ")" : ""}, mas desligado no jogo.${st.running ? " Feche o rFactor 2 para ligar." : ""}`
-      : `Plugin não instalado em ${st.gameDir}.${st.running ? " Feche o rFactor 2 para instalar." : ""}`;
-  btn.disabled = ready || !!st.running;
-  btn.textContent = st.installed && !st.enabled ? "Ligar o plugin no rFactor 2" : "Instalar o plugin no rFactor 2";
+// Patrocinadores (faixa da tabela e letreiro dos lideres): os logos sao os
+// arquivos da pasta "sponsors" das imagens
+function showSponsors(st) {
+  const box = document.getElementById("sponsorsOn");
+  if (!box || !st) return;
+  box.checked = st.enabled !== false;
+  const n = (st.files || []).length;
+  document.getElementById("sponsorsStatus").textContent = n
+    ? `${n} logo${n > 1 ? "s" : ""} na pasta sponsors das imagens. Para trocar, mude os arquivos (a ordem é a do nome).`
+    : "Nenhum logo na pasta sponsors das imagens.";
 }
-
-function loadRf2Plugin() {
-  if (!document.getElementById("rf2InstallBtn")) return;
-  api("/api/rf2/plugin").then(showRf2Plugin).catch(() => {});
+function loadSponsors() {
+  if (!document.getElementById("sponsorsOn")) return;
+  api("/overlay/sponsors.json").then(showSponsors).catch(() => {});
 }
-
-async function installRf2Plugin() {
-  const btn = document.getElementById("rf2InstallBtn");
-  const status = document.getElementById("rf2InstallStatus");
-  btn.disabled = true;
-  status.textContent = "Instalando...";
+async function setSponsors(enabled) {
   try {
-    const r = await api("/api/rf2/plugin", { method: "POST" });
-    const msg =
-      r.copied || r.enabled
-        ? `Pronto: plugin ${r.copied ? "instalado e " : ""}ligado em ${r.gameDir}.${r.backup ? " Cópia da configuração anterior: " + r.backup : ""} Abra o rFactor 2.`
-        : `Já estava instalado e ligado em ${r.gameDir}.`;
-    log("rFactor 2: " + msg);
-    loadRf2Plugin();
-    status.textContent = msg;
+    showSponsors(await api("/api/sponsors", { method: "POST", body: JSON.stringify({ enabled }) }));
   } catch (err) {
-    status.textContent = err.message;
-    log("rFactor 2: " + err.message);
-    btn.disabled = false;
+    log("Patrocinadores: " + err.message);
   }
 }
-loadRf2Plugin();
+loadSponsors();
 
 // Estado da chave e da temporada, em palavras (aba Configuracao)
 function showRltStatus(st) {

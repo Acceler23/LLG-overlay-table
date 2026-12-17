@@ -28,6 +28,12 @@
       <div class="wb"><img class="wb-icon" id="wbIcAir" alt="" /><span class="wb-l">AR</span><span class="wb-v" id="wbAir">—</span></div>
       <div class="wb"><img class="wb-icon" id="wbIcRain" alt="" /><span class="wb-l">CHUVA</span><span class="wb-v" id="wbRain">—</span></div>
     </div>
+    <!-- patrocinadores no pe da tabela (shared/sponsors.js): ocupa o lugar de
+         uma linha de piloto, so quando ha patrocinador ligado no painel -->
+    <div class="sponsor-bar" id="sponsorBar" hidden>
+      <span class="sp-label">PATROCÍNIO</span>
+      <div class="sp-plate" id="sponsorPlate"><img alt="" /></div>
+    </div>
   </div>
   <!-- pista: etiqueta ao lado da tabela, na altura da primeira linha do cabecalho -->
   <div id="trackTag" class="tb-track no-track"><span class="tb-line1" id="trackName"></span><span class="tb-line2 tb-country"><img id="trackFlag" class="tb-flag" alt="" style="display:none" /><span id="trackLayout"></span></span></div>
@@ -37,6 +43,7 @@
   <div id="rcPanel" hidden><div class="rcp-head"><span>RACE<br />CONTROL</span></div><div class="rcp-body" id="rcPanelText"></div></div>
   <div id="rcTag" hidden><div class="rct-head">RACE CONTROL</div><div class="rct-body" id="rcTagText"></div></div>
 
+  <script src="shared/demofeed.js"></script>
   <script src="shared/domguard.js"></script>
   <script src="shared/racecontrol.js"></script>
   <script src="shared/names.js"></script>
@@ -49,7 +56,10 @@
   <script src="shared/sectors.js"></script>
   <script src="shared/battles.js"></script>
   <script src="shared/points.js"></script>
+  <script src="shared/sponsors.js"></script>
   <script src="drivers-config.js"></script>
+  <script src="ams2-names.js"></script>
+  <script src="lmu-tracks.js"></script>
   <script src="track-names.js"></script>
   <script src="timing-table.js"></script>
 </body>

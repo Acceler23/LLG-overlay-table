@@ -7,6 +7,7 @@
 //   modulo guarda cada impacto visto e casa com o incidente pelo tempo. Batida
 //   anterior ao app abrir, ou ja coberta por outra do mesmo carro: sem forca.
 // - Replay: POST /rest/replay/toggleactive e PUT /rest/watch/replaytime/{t}.
+//   O tempo nao troca o carro: a camera vai com PUT /rest/watch/focus/{slot}.
 //   POST e PUT precisam de corpo (mesmo vazio): sem Content-Length o servidor
 //   do jogo fica esperando e nao responde.
 
@@ -18,6 +19,8 @@ const MAX_IMPACTS = 30; // por carro
 const PREROLL_S = 5; // o replay comeca um pouco antes do momento
 const ACTIVE_WAIT_MS = 3000;
 const TIMEOUT_MS = 2000;
+const FOCUS_TRIES = 8; // logo depois do salto o jogo pode ignorar a troca de carro
+const FOCUS_WAIT_MS = 250;
 
 const WALL = "Immovable";
 // sem o codigo da conta do online ("Felipe Antunes#1005")
@@ -27,18 +30,22 @@ function createGameIncidents(opts = {}) {
   const request = opts.fetch || fetch;
   const sleep = opts.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const impacts = new Map(); // nome -> [{ et, mag }]
+  const slots = new Map(); // nome -> slot (guarda tambem quem ja passou o carro na troca de piloto)
   let raw = [];
   let replayActive = false;
 
   function reset() {
     impacts.clear();
+    slots.clear();
     raw = [];
   }
 
   // dados do LMU: guarda cada impacto novo de cada carro
   function apply(payload) {
     ((payload && payload.standings) || []).forEach((e) => {
-      if (!e || !e.name || !(e.lastImpactEt > 0)) return;
+      if (!e || !e.name) return;
+      if (Number.isInteger(e.slot)) slots.set(baseName(e.name), e.slot);
+      if (!(e.lastImpactEt > 0)) return;
       const list = impacts.get(e.name) || [];
       if (list.length && list[list.length - 1].et === e.lastImpactEt) return;
       list.push({ et: e.lastImpactEt, mag: Number(e.lastImpactMag) || 0 });
@@ -95,8 +102,41 @@ function createGameIncidents(opts = {}) {
     return replayActive;
   }
 
-  // Liga o replay, se precisar, e vai para pouco antes do momento
-  async function jump(et) {
+  // Slot do piloto: a lista do jogo e, sem ele la, o ultimo visto nos dados
+  async function slotOf(name) {
+    const key = baseName(name);
+    if (!key) return null;
+    try {
+      const res = await request(`${BASE}/rest/watch/standings`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const list = res.ok ? await res.json() : [];
+      const car = Array.isArray(list) && list.find((c) => c && baseName(c.driverName) === key);
+      if (car && Number.isInteger(car.slotID)) return car.slotID;
+    } catch (_) {
+      // sem a lista: usa o que ja foi visto
+    }
+    return slots.has(key) ? slots.get(key) : null;
+  }
+
+  // Poe a camera no carro e confere com o jogo. true = o jogo confirmou
+  async function focusOn(name) {
+    const slot = await slotOf(name);
+    if (slot == null) return false;
+    for (let i = 0; i < FOCUS_TRIES; i++) {
+      try {
+        await command("PUT", `/rest/watch/focus/${slot}`);
+        await sleep(FOCUS_WAIT_MS);
+        const res = await request(`${BASE}/rest/watch/focus`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (res.ok && Number((await res.text()).trim()) === slot) return true;
+      } catch (_) {
+        await sleep(FOCUS_WAIT_MS); // o jogo ainda carregando o replay
+      }
+    }
+    return false;
+  }
+
+  // Liga o replay, se precisar, vai para pouco antes do momento e poe a camera
+  // no piloto. Devolve false se o momento abriu mas a camera nao foi para ele.
+  async function jump(et, name) {
     if (!(await readActive())) {
       await command("POST", "/rest/replay/toggleactive");
       const until = Date.now() + ACTIVE_WAIT_MS;
@@ -104,6 +144,7 @@ function createGameIncidents(opts = {}) {
       if (!replayActive) throw new Error("O jogo não entrou no replay");
     }
     await command("PUT", `/rest/watch/replaytime/${Math.max(0, et - PREROLL_S).toFixed(2)}`);
+    return name ? focusOn(name) : true;
   }
 
   // Volta para o ao vivo

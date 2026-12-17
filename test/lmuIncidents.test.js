@@ -3,8 +3,9 @@ const assert = require("node:assert/strict");
 const { createGameIncidents, PREROLL_S } = require("../server/lmuIncidents");
 
 // API do jogo falsa: guarda os comandos e responde como o LMU
-function fakeGame(incidents = []) {
+function fakeGame(incidents = [], { standings = [], ignoreFocus = 0 } = {}) {
   const calls = [];
+  let focus = 1;
   let active = false;
   const reply = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => String(body) });
   const fetchFake = async (url, opts = {}) => {
@@ -14,6 +15,10 @@ function fakeGame(incidents = []) {
       calls.push(`${opts.method} ${path}`);
     }
     if (path.endsWith("/toggleactive")) active = !active;
+    if (path.endsWith("/watch/standings")) return reply(standings);
+    if (path.endsWith("/watch/focus")) return reply(focus);
+    const to = path.match(/\/watch\/focus\/(\d+)$/);
+    if (to && ignoreFocus-- <= 0) focus = Number(to[1]);
     if (path.endsWith("/isActive")) return reply(active);
     if (path.includes("getIncidentsList")) return reply(incidents);
     return reply("");
@@ -56,4 +61,26 @@ test("replay: liga se precisar e vai para um pouco antes do momento", async () =
   assert.equal(isActive(), false);
   await game.exit(); // ja ao vivo: nao liga de novo
   assert.equal(isActive(), false);
+});
+
+test("replay: depois do tempo, poe a camera no carro do incidente", async () => {
+  const standings = [{ driverName: "Rose Malcher", slotID: 7 }, { driverName: "Felipe Antunes#1005", slotID: 0 }];
+  const a = fakeGame([], { standings });
+  assert.equal(await a.game.jump(100, "Rose Malcher"), true);
+  assert.deepEqual(a.calls.slice(1), ["PUT /rest/watch/replaytime/95.00", "PUT /rest/watch/focus/7"]);
+  assert.equal(await a.game.jump(100, "Felipe Antunes"), true); // slot 0 vale, e o codigo da conta nao atrapalha
+  assert.equal(a.calls.at(-1), "PUT /rest/watch/focus/0");
+
+  const b = fakeGame([], { standings, ignoreFocus: 2 }); // o jogo ignora logo depois do salto: tenta de novo
+  assert.equal(await b.game.jump(100, "Rose Malcher"), true);
+  assert.equal(b.calls.filter((c) => c.endsWith("/focus/7")).length, 3);
+
+  const c = fakeGame([], { standings }); // troca de piloto: quem bateu ja nao esta na lista
+  c.game.apply({ standings: [{ name: "Piloto Anterior", slot: 12 }] });
+  assert.equal(await c.game.jump(100, "Piloto Anterior"), true);
+  assert.equal(c.calls.at(-1), "PUT /rest/watch/focus/12");
+  assert.equal(await c.game.jump(100, "Desconhecido"), false); // o tempo muda, a camera nao
+
+  const d = fakeGame([], { standings, ignoreFocus: 99 });
+  assert.equal(await d.game.jump(100, "Rose Malcher"), false);
 });

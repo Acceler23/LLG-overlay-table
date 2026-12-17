@@ -25,10 +25,12 @@
 <body>
 <header>
   <b>Prévia da transmissão</b>
+  <label>Preset <select id="preset"></select></label>
   <label><input type="checkbox" data-alvo="tabela" checked /> Tabela</label>
   <label><input type="checkbox" data-alvo="card" checked /> Driver card</label>
   <label><input type="checkbox" data-alvo="mapa" checked /> Mapa</label>
-  <label><input type="checkbox" data-alvo="gforce" checked /> G-force</label>
+  <label><input type="checkbox" data-alvo="lideres" checked /> Líderes</label>
+  <label><input type="checkbox" data-alvo="barra" checked /> Barra</label>
   <label><input type="checkbox" data-alvo="piloto" /> Tabela do piloto</label>
   <label><input type="checkbox" data-alvo="completa" /> Tabela completa</label>
   <label>Fundo
@@ -42,11 +44,12 @@
   <span class="muted">Cada quadro tem o tamanho sugerido da fonte do OBS</span>
 </header>
 <div id="palco"><div id="tela" class="cena-escura">
-  <!-- posições como numa transmissão 1920x1080 -->
-  <iframe id="tabela"   src="/overlay/timing-table.html" style="left:20px;  top:0;     width:880px;  height:1080px"></iframe>
-  <iframe id="card"     src="/overlay/driver-card.html"  style="left:680px; top:850px; width:560px;  height:210px"></iframe>
-  <iframe id="mapa"     src="/overlay/track-map.html"    style="left:1480px;top:20px;  width:420px;  height:400px"></iframe>
-  <iframe id="gforce"   src="/overlay/g-force.html"      style="left:1600px;top:680px; width:300px;  height:380px"></iframe>
+  <!-- endereço, tamanho e lugar vêm do preset escolhido (server/obsSetup.js), os mesmos do OBS -->
+  <iframe id="tabela"  hidden></iframe>
+  <iframe id="mapa"    hidden></iframe>
+  <iframe id="lideres" hidden></iframe>
+  <iframe id="barra"   hidden></iframe>
+  <iframe id="card"    hidden></iframe>
   <iframe id="piloto"   data-src="/overlay/driver-table.html" style="left:1240px;top:440px; width:340px; height:620px" hidden></iframe>
   <iframe id="completa" data-src="/overlay/full-timing.html"  style="left:0;top:0;width:1920px;height:1080px" hidden></iframe>
 </div></div>
@@ -64,16 +67,42 @@
   try { salvo = JSON.parse(localStorage.getItem("previa") || "{}"); } catch (_) {}
   function guardar() { try { localStorage.setItem("previa", JSON.stringify(salvo)); } catch (_) {} }
 
+  const DO_PRESET = ["tabela", "card", "mapa", "lideres", "barra"];
+  const aplicarTodos = [];
+  const demo = new URLSearchParams(location.search).get("demo") === "1"; // previa.html?demo=1: corrida de exemplo
+
   document.querySelectorAll("input[data-alvo]").forEach((cb) => {
     const fr = document.getElementById(cb.dataset.alvo);
     if (cb.dataset.alvo in salvo) cb.checked = salvo[cb.dataset.alvo];
     const aplicar = () => {
-      fr.hidden = !cb.checked;
+      const fora = DO_PRESET.includes(cb.dataset.alvo) && !fr.dataset.src; // não faz parte do preset
+      cb.disabled = fora;
+      fr.hidden = fora || !cb.checked;
       // só carrega quando ligado (cada overlay abre a sua conexão com o servidor)
-      if (cb.checked && fr.dataset.src && !fr.src) fr.src = fr.dataset.src;
+      if (!fr.hidden && fr.dataset.src && !fr.src) fr.src = fr.dataset.src;
     };
+    aplicarTodos.push(aplicar);
     cb.addEventListener("change", () => { salvo[cb.dataset.alvo] = cb.checked; guardar(); aplicar(); });
     aplicar();
+  });
+
+  const seletor = document.getElementById("preset");
+  fetch("/obs/presets").then((r) => r.json()).then(({ atual, presets }) => {
+    seletor.replaceChildren(...presets.map((p) => new Option(p.nome, p.id)));
+    seletor.value = presets.some((p) => p.id === salvo.preset) ? salvo.preset : atual;
+    const aplicarPreset = () => {
+      const { fontes } = presets.find((p) => p.id === seletor.value);
+      DO_PRESET.forEach((id) => {
+        const fr = document.getElementById(id);
+        const f = fontes.find((x) => x.id === id);
+        if (!f) return delete fr.dataset.src;
+        fr.dataset.src = "/overlay/" + f.arq + (demo ? (f.arq.includes("?") ? "&" : "?") + "demo=1" : "");
+        Object.assign(fr.style, { left: f.x + "px", top: f.y + "px", width: f.w + "px", height: f.h + "px" });
+      });
+      aplicarTodos.forEach((fn) => fn());
+    };
+    seletor.addEventListener("change", () => { salvo.preset = seletor.value; guardar(); aplicarPreset(); });
+    aplicarPreset();
   });
 
   const cena = document.getElementById("cena");

@@ -51,6 +51,54 @@ body.no-session #lb { opacity: 0; }
   min-height: 0;
 }
 
+/* pe do bloco: liga e patrocinador no mesmo lugar. Com patrocinadores ligados
+   ele fica mais alto, para o logo ser legivel; o espaco sai da parte de cima, e
+   o letreiro continua da altura das 4 linhas (112 px). */
+.lb-foot {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy-dark);
+  border-top: 2px solid var(--edge);
+  overflow: hidden;
+}
+
+.lb-foot.has-sponsor { height: 42px; }
+.lb-foot.has-sponsor .lb-league { font-size: 16px; }
+
+/* patrocinador por cima do nome da liga, entrando e saindo devagar */
+
+.lb-sponsor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--navy-dark);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+.lb-sponsor.on { opacity: 1; }
+
+.lb-sp-plate {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+}
+
+.lb-sp-plate img {
+  max-width: 100%;
+  max-height: 36px;
+  object-fit: contain;
+}
+
 .lb-track-name {
   font-size: 22px;
   font-weight: 900;
@@ -62,6 +110,11 @@ body.no-session #lb { opacity: 0; }
   text-overflow: ellipsis;
   max-width: 100%;
 }
+
+/* nome comprido: duas linhas (o tamanho da letra vem de fitTrackName) */
+.lb-track.two { padding: 2px 8px; }
+.lb-track.two .lb-track-name { white-space: normal; text-wrap: balance; line-height: 1; }
+.lb-track.two .lb-status { margin-top: 2px; font-size: 22px; line-height: 1.05; }
 
 .lb-status {
   margin-top: 3px;
@@ -81,9 +134,8 @@ body.no-session #lb { opacity: 0; }
 }
 
 .lb-league {
-  flex: none;
-  padding: 3px 8px;
-  background: var(--navy-dark);
+  min-width: 0;
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 1px;
@@ -92,7 +144,6 @@ body.no-session #lb { opacity: 0; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-top: 2px solid var(--edge);
 }
 
 /* ---- colunas ---- */

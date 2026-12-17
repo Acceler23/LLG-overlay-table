@@ -27,7 +27,6 @@ const lmuIdentity = require("./lmuIdentity");
 const { startAccClient } = require("./accClient");
 const { startAcClient } = require("./acClient");
 const { installAcApp, findSteamLibraries } = require("./acInstaller");
-const rf2Installer = require("./rf2Installer");
 const carsets = require("./carsets");
 const secret = require("./secret");
 const { compactTracks, compactMultiseasons } = require("./trackStats");
@@ -387,6 +386,46 @@ app.get("/api/overlay/alternate", (req, res) => {
   res.json({ ok: true, enabled: alternate.enabled, seconds: alternate.seconds });
 });
 
+// ---- patrocinadores (faixa da tabela e letreiro dos lideres) ----
+// Os logos ficam na pasta "sponsors" das imagens: a escolhida no painel, se
+// tiver uma, senao a que vem com o aplicativo (overlay/assets/sponsors). A
+// ordem e a do nome do arquivo (01_..., 02_... para escolher). Fica em
+// /overlay/... para funcionar tambem nas overlays abertas de outro PC da rede.
+const SPONSOR_EXT = /\.(png|jpe?g|webp|svg|gif)$/i;
+function sponsorsDir() {
+  const list = (dir) => {
+    try {
+      return fs.readdirSync(dir).filter((f) => SPONSOR_EXT.test(f));
+    } catch (_) {
+      return [];
+    }
+  };
+  const own = path.join(assetsPath, "sponsors");
+  if (list(own).length) return own;
+  return path.join(DEFAULT_ASSETS, "sponsors");
+}
+function sponsorsPayload() {
+  const dir = sponsorsDir();
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((f) => SPONSOR_EXT.test(f)).sort((a, b) => a.localeCompare(b));
+  } catch (_) {}
+  return { enabled: settings.get("sponsorsEnabled") !== false, files };
+}
+app.use("/overlay/sponsors", (req, res, next) => {
+  express.static(sponsorsDir())(req, res, next);
+});
+app.get("/overlay/sponsors.json", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ ok: true, ...sponsorsPayload() });
+});
+app.post("/api/sponsors", (req, res) => {
+  const body = req.body || {};
+  if (typeof body.enabled === "boolean") settings.set("sponsorsEnabled", body.enabled);
+  wss.broadcast({ type: "overlayCommand", name: "overlay.sponsorsChanged", payload: {} });
+  res.json({ ok: true, ...sponsorsPayload() });
+});
+
 // ---- ligacao dos pilotos da pista com o RLT ----
 // O servidor faz a mesma ligacao que as overlays (overlay/shared/names.js)
 // para saber quem ficou sem: isso aparece no painel (aba Pilotos), onde da para
@@ -674,29 +713,6 @@ app.post("/api/ac/install", async (req, res) => {
   res.json({ ok: true, gameDir: r.gameDir, copied: r.copied, enabled: r.enabled, active: r.active });
 });
 
-// rFactor 2: o plugin da memoria compartilhada (server/rf2Installer.js). O estado
-// so le; a instalacao so acontece pelo botao do painel, com o jogo fechado.
-app.get("/api/rf2/plugin", async (req, res) => {
-  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
-  try {
-    res.json(Object.assign({ ok: true }, await rf2Installer.status()));
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-app.post("/api/rf2/plugin", async (req, res) => {
-  if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
-  const r = await rf2Installer.install().catch((err) => ({ ok: false, reason: "erro", message: err.message }));
-  if (r.ok) return res.json(r);
-  const error = {
-    "sem-jogo": "rFactor 2 não encontrado nas bibliotecas da Steam.",
-    "jogo-aberto": "Feche o rFactor 2 e tente de novo (com ele aberto o plugin não pode ser instalado).",
-    "config-ilegivel": "Não deu para ler o CustomPluginVariables.JSON do jogo; nada foi alterado.",
-    "sem-plugin": "O plugin não veio com o aplicativo (pasta plugins/rf2).",
-  }[r.reason] || `Não foi possível instalar o plugin${r.message ? " (" + r.message + ")" : ""}.`;
-  res.status(r.reason === "sem-jogo" ? 404 : r.reason === "jogo-aberto" ? 409 : 500).json({ ok: false, reason: r.reason, error });
-});
-
 // ---- Automobilista 2: carsets (pinturas) ----
 // A lista vem do repositorio de imagens (AMS2_CarsetList.json: temporada e
 // link do arquivo). A instalacao so acontece quando alguem clica no botao do
@@ -978,7 +994,7 @@ app.post("/api/lmu/sc", async (req, res) => {
 const lmuGameError = (res, err) => res.status(502).json({ ok: false, error: "O LMU não respondeu (o jogo está aberto?): " + err.message });
 app.post("/api/lmu/replay", async (req, res) => {
   try {
-    lmuReply(res, await raceControl.replayJump(lmuToken(req), req.body && req.body.et));
+    lmuReply(res, await raceControl.replayJump(lmuToken(req), req.body && req.body.et, req.body && req.body.name));
   } catch (err) {
     lmuGameError(res, err);
   }
@@ -1009,7 +1025,9 @@ app.post("/api/lmu/fcy", async (req, res) => {
 });
 
 // ---- OBS: montar as overlays e mostrar/esconder cada uma (server/obsSetup.js), so deste computador ----
-const obsSetup = require("./obsSetup").createObsSetup({ httpPort: Number(HTTP_PORT) });
+const { createObsSetup, PRESETS: OBS_PRESETS, presetOf: obsPresetOf, fontesDoPreset } = require("./obsSetup");
+const obsSetup = createObsSetup({ httpPort: Number(HTTP_PORT) });
+const obsPresetAtual = () => obsPresetOf(settings.get("obsPreset")).id; // o ultimo montado
 function obsRoute(fn) {
   return async (req, res) => {
     if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "So neste computador" });
@@ -1020,8 +1038,14 @@ function obsRoute(fn) {
     }
   };
 }
-app.get("/obs/status", obsRoute(() => obsSetup.status()));
-app.post("/obs/setup", obsRoute((b) => obsSetup.setup({ unica: !!b.unica })));
+app.get("/obs/status", obsRoute(async () => Object.assign(await obsSetup.status(), { preset: obsPresetAtual() })));
+// presets e o lugar de cada fonte (painel e previa)
+app.get("/obs/presets", obsRoute(() => ({ atual: obsPresetAtual(), presets: OBS_PRESETS.map((p) => ({ id: p.id, nome: p.nome, fontes: fontesDoPreset(p.id) })) })));
+app.post("/obs/setup", obsRoute(async (b) => {
+  const out = await obsSetup.setup({ unica: !!b.unica, preset: b.preset || obsPresetAtual() });
+  if (out.preset) settings.set("obsPreset", out.preset);
+  return out;
+}));
 app.post("/obs/enable-websocket", obsRoute(() => obsSetup.enableWebsocket()));
 app.post("/obs/visible", obsRoute((b) => obsSetup.setVisible(String(b.id || ""), !!b.visible)));
 

@@ -47,6 +47,7 @@ const feed = LLGLiveFeed.create({
   onChange: () => render(),
   onCommand: (name, payload) => {
     if (name === "overlay.setRotateSeconds") setRotate(payload);
+    else if (name === "overlay.sponsorsChanged") sponsors.refresh();
     else if (name === "overlay.rotateNext" || name === "overlay.rotatePrev") {
       rotateTick += name === "overlay.rotatePrev" ? -1 : 1;
       render();
@@ -94,6 +95,28 @@ function columnElement(i) {
   return col;
 }
 
+// Nome da pista sempre inteiro: a letra diminui ate 18 px numa linha e, se ainda
+// nao couber, o nome vai para duas linhas.
+const trackBox = document.querySelector(".lb-track");
+const trackEl = document.getElementById("lbTrack");
+let fittedName = null;
+function fitTrackName(name) {
+  if (name === fittedName) return;
+  fittedName = name;
+  trackEl.textContent = name;
+  const fits = (from, to, ok) => {
+    for (let px = from; px >= to; px--) {
+      trackEl.style.fontSize = `${px}px`;
+      if (ok(px)) return true;
+    }
+    return false;
+  };
+  trackBox.classList.remove("two");
+  if (fits(22, 18, () => trackEl.scrollWidth <= trackEl.clientWidth)) return;
+  trackBox.classList.add("two");
+  fits(19, 12, (px) => trackEl.scrollWidth <= trackEl.clientWidth && trackEl.scrollHeight <= px * 2 + 4);
+}
+
 // redesenho no limite de FPS do painel (shared/framecap.js)
 function render() {
   return LLGFrameCap.run(renderNow, []);
@@ -107,7 +130,7 @@ function renderNow() {
   const multi = groups.length > 1;
 
   const overall = groups.reduce((acc, g) => (!acc || (g.items[0].e.position || 999) < (acc.position || 999) ? g.items[0].e : acc), null);
-  document.getElementById("lbTrack").textContent = feed.trackName();
+  fitTrackName(feed.trackName());
   document.getElementById("lbStatus").innerHTML = feed.statusHtml(overall);
   document.getElementById("lbLeague").textContent = feed.leagueName();
 
@@ -152,6 +175,29 @@ function fitToWindow() {
 }
 window.addEventListener("resize", fitToWindow);
 fitToWindow();
+
+// ---- patrocinadores: a cada 20 s, um deles ocupa o lugar do nome da liga por 7 s ----
+const SPONSOR_EVERY_MS = 20000;
+const SPONSOR_SHOW_MS = 7000;
+let sponsorIdx = 0;
+const sponsors = LLGSponsors.create({
+  onChange: (list) => {
+    sponsorIdx = 0;
+    document.getElementById("lbFoot").classList.toggle("has-sponsor", list.length > 0);
+    if (!list.length) document.getElementById("lbSponsor").classList.remove("on");
+  },
+});
+function sponsorTurn() {
+  const list = sponsors.list;
+  if (!list.length) return;
+  const el = document.getElementById("lbSponsor");
+  sponsors.show(document.getElementById("lbSponsorPlate"), list[sponsorIdx % list.length]);
+  sponsorIdx = LLGSponsors.nextIndex(sponsorIdx, list.length);
+  setTimeout(() => el.classList.add("on"), 300); // tempo da imagem carregar
+  setTimeout(() => el.classList.remove("on"), 300 + SPONSOR_SHOW_MS);
+}
+setInterval(sponsorTurn, SPONSOR_EVERY_MS + SPONSOR_SHOW_MS);
+sponsors.start();
 
 startRotate();
 feed.connect();
