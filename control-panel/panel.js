@@ -500,6 +500,50 @@ async function lmuSaveFollow() {
   }
 }
 
+// ---- camera automatica do LMU (transmissao ou direcao de prova)
+const CAMERA_NAMES = { trackside: "pista", dashcam: "dashcam", swingman: "swingman" };
+function showDirector(st) {
+  const sel = document.getElementById("lmuDirMode");
+  if (!sel || !st) return;
+  if (document.activeElement !== sel) sel.value = st.mode;
+  const hold = document.getElementById("lmuDirHold");
+  if (hold && document.activeElement !== hold) hold.value = st.holdSec;
+  const cams = document.getElementById("lmuDirCameras");
+  if (cams) cams.checked = !!st.cameras;
+  let text = "";
+  if (st.mode !== "off") {
+    const c = st.current || {};
+    if (st.lastError) text = "O LMU não respondeu: " + st.lastError;
+    else if (st.blocked && !c.name) text = "Esperando: " + st.blocked;
+    else if (c.name) text = `${c.name} · ${c.reason}` + (c.camera ? ` · câmera ${CAMERA_NAMES[c.camera] || c.camera}` : "") + (st.blocked ? ` (parada: ${st.blocked})` : "");
+    else text = "Procurando…";
+  }
+  document.getElementById("lmuDirStatus").textContent = text;
+  const hist = document.getElementById("lmuDirHistory");
+  if (hist) {
+    const hhmmss = (iso) => new Date(iso).toLocaleTimeString("pt-BR");
+    hist.textContent = st.mode !== "off" ? (st.history || []).slice(0, 6).map((h) => `${hhmmss(h.at)}  ${h.name} · ${h.reason}`).join("\n") : "";
+  }
+}
+
+async function lmuSaveDirector() {
+  try {
+    const st = await api("/api/lmu/director", {
+      method: "POST",
+      body: JSON.stringify({ mode: document.getElementById("lmuDirMode").value, holdSec: Number(document.getElementById("lmuDirHold").value), cameras: document.getElementById("lmuDirCameras").checked }),
+    });
+    showDirector(st);
+    log(st.mode === "off" ? "LMU: câmera automática desligada" : st.mode === "broadcast" ? "LMU: câmera automática na transmissão (disputas)" : "LMU: câmera automática na direção de prova");
+  } catch (e) {
+    log("ERRO câmera automática: " + e.message);
+  }
+}
+
+if (document.getElementById("lmuDirMode")) {
+  api("/api/lmu/director").then(showDirector).catch(() => {});
+  setInterval(() => api("/api/lmu/director").then(showDirector).catch(() => {}), 1000);
+}
+
 // ---- audios da contagem e dos avisos: vale so para este PC
 function showVoice(st) {
   document.getElementById("voiceOn").checked = !!st.on;
@@ -1225,6 +1269,8 @@ function fillLinks() {
   if (leaders) leaders.value = `${base}/overlay/leaders-bar.html`;
   const ticker = document.getElementById("linkTicker");
   if (ticker) ticker.value = `${base}/overlay/ticker.html`;
+  const sessionClock = document.getElementById("linkClock"); // so no painel novo
+  if (sessionClock) sessionClock.value = `${base}/overlay/session-clock.html`;
   document.getElementById("linkDriver").value = `${base}/overlay/driver-table.html`;
   document.getElementById("linkTrackStats").value = `${base}/overlay/track-stats.html`;
   document.getElementById("linkFull").value = `${base}/overlay/full-timing.html`;

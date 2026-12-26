@@ -1,11 +1,18 @@
 /* Barra de classificacao (ticker.html). Desenhada em 1920 x 48 px (BASE_WIDTH
    em ticker.js) e escalada para a largura da janela: no OBS em 1440p a fonte
-   fica com 2560 px de largura. Cores da liga, as mesmas da tabela. */
+   fica com 2560 px de largura. Cores da liga, as mesmas da tabela: a
+   identidade do driver card 2027 (azul-marinho em degrade, fio azul-claro,
+   Orbitron inclinada). */
+@import url("fonts/kanit.css"); /* Kanit nas linhas dos pilotos (fim do arquivo) */
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-SemiBold.ttf") format("truetype"); font-weight: 600; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Black.ttf") format("truetype"); font-weight: 900; }
+@font-face { font-family: "Play Pretend"; src: url("fonts/PlayPretend.otf") format("opentype"); }
 html, body {
   margin: 0;
   padding: 0;
   background: transparent;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Orbitron", "Segoe UI", Arial, sans-serif;
   color: #fff;
   overflow: hidden;
 }
@@ -13,16 +20,17 @@ html, body {
 body.no-session #tk { opacity: 0; }
 
 #tk {
-  --league: #0b5ed7;
-  --navy: rgba(14, 58, 102, 0.94);
-  --navy-dark: #0a2d52;
-  --edge: #00c5fd;
+  --league: #013c80;
+  --navy: #013c80;
+  --navy-dark: #02254b;
+  --edge: #5f88b8;
   --item-w: 460px; /* ITEM_W em ticker.js */
+  --sponsor-w: 240px; /* SPONSOR_W em ticker.js */
   position: relative;
   display: flex;
   width: 1920px;
   height: 46px;
-  background: var(--navy);
+  background: linear-gradient(180deg, rgba(1, 60, 128, 0.96) 0%, rgba(2, 37, 75, 0.96) 100%);
   border-top: 2px solid var(--edge);
   transition: opacity 0.4s;
   overflow: hidden;
@@ -33,27 +41,35 @@ body.no-session #tk { opacity: 0; }
   position: relative;
   z-index: 2;
   flex: none;
-  width: 150px;
+  width: 168px;
+  padding-right: 18px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--league);
-  border-right: 2px solid var(--edge);
-  box-shadow: 6px 0 10px rgba(0, 0, 0, 0.45);
+  background-color: var(--header-color, var(--league));
+  background-image: linear-gradient(105deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0) 40%, rgba(2, 20, 45, 0.55) 100%);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+  filter: drop-shadow(4px 0 6px rgba(0, 0, 0, 0.5));
   text-transform: uppercase;
+  font-style: italic; /* o "italico" do logo da liga */
 }
 
+/* a janela dos carros comeca embaixo da ponta da seta */
+.tk-label + .tk-window { margin-left: -18px; }
+
 .tk-label-top {
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 900;
-  letter-spacing: 1.5px;
+  letter-spacing: 1px;
   line-height: 1.05;
 }
 
 .tk-label-sub {
-  font-size: 11px;
-  font-weight: 800;
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 700;
   letter-spacing: 1.5px;
   opacity: 0.85;
 }
@@ -83,13 +99,16 @@ body.no-session #tk { opacity: 0; }
   align-items: center;
   column-gap: 8px;
   padding: 0 14px 0 6px;
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
+  font-style: italic;
   line-height: 1;
-  border-right: 1px solid rgba(0, 197, 253, 0.35);
+  border-right: 1px solid rgba(95, 136, 184, 0.5);
 }
 
 .tk-pos {
+  font-size: 18px;
+  font-weight: 900;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -97,11 +116,12 @@ body.no-session #tk { opacity: 0; }
 /* numero do carro na cor da classe (sem numero: a sigla da classe) */
 .tk-num {
   height: 26px;
-  border-radius: 4px;
+  padding-right: 4px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); /* inclinada como a caixa da posicao */
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -109,6 +129,7 @@ body.no-session #tk { opacity: 0; }
 }
 
 .tk-name {
+  padding-right: 3px;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -137,7 +158,61 @@ body.no-session #tk { opacity: 0; }
 }
 
 .tk-gap.leader {
-  font-size: 14px;
+  font-size: 11px;
+  font-weight: 900;
   letter-spacing: 1px;
-  color: var(--edge);
+  color: #8fb7e6;
 }
+
+/* energia virtual (LMU): degrade com a parte vazia escura e a % por cima */
+.tk-item.has-ve { grid-template-columns: 34px 48px 1fr 62px 36px 76px; }
+.tk-ve { display: none; }
+.tk-item.has-ve .tk-ve {
+  position: relative;
+  display: block;
+  height: 20px;
+  background: linear-gradient(90deg, #ff3b3b 0%, #ffd21f 35%, #2fe06a 75%);
+  overflow: hidden;
+}
+.tk-ve i { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: #02254b; }
+.tk-ve b {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 3px #001a38, 0 0 5px #001a38;
+}
+
+/* patrocinador entre o ultimo e o primeiro */
+.tk-sponsor {
+  flex: none;
+  width: var(--sponsor-w);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-right: 1px solid rgba(95, 136, 184, 0.5);
+}
+.tk-sponsor-plate {
+  height: 38px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.tk-sponsor-plate img { max-width: calc(100% - 24px); max-height: 32px; object-fit: contain; }
+
+/* ---- letra dos pilotos: Kanit, mais legivel em tela pequena (celular). O
+   rotulo da esquerda continua na Orbitron. ---- */
+.tk-item { font-family: "Kanit", "Segoe UI", Arial, sans-serif; font-size: 20px; font-weight: 600; }
+.tk-pos { font-size: 22px; font-weight: 800; }
+.tk-num { font-size: 18px; font-weight: 700; }
+.tk-gap { font-weight: 700; }
+.tk-gap.leader { font-size: 14px; font-weight: 800; }

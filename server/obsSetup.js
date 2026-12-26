@@ -29,7 +29,7 @@ const FONTES = [
   // altura=1040: a tabela cheia (22 linhas) encolhe para caber com 20 px em cima e embaixo
   { id: "tabela", nome: "LLG Tabela", arq: "timing-table.html?altura=1040", w: 860, h: 1040 },
   // base=12: o cartao encosta embaixo, a 12 px do fim da fonte (a sombra precisa deles)
-  { id: "card", nome: "LLG Driver card", arq: "driver-card.html?base=12", w: 560, h: 210 },
+  { id: "card", nome: "LLG Driver card", arq: "driver-card.html?base=12", w: 600, h: 260 },
   { id: "mapa", nome: "LLG Mapa", arq: "track-map.html", w: 420, h: 400 },
   { id: "lideres", nome: "LLG Lideres", arq: "leaders-bar.html", w: 1300, h: 130 },
   { id: "barra", nome: "LLG Barra", arq: "ticker.html", w: 1920, h: 48 },
@@ -43,7 +43,7 @@ const PRESETS = [
     nome: "Table Lateral",
     lugar: {
       tabela: { x: 10, y: 20 },
-      card: { x: 1340, y: 862 }, // canto inferior direito, 20 px
+      card: { x: 1300, y: 812 }, // canto inferior direito, 20 px
       mapa: { x: 1480, y: 20 }, // canto superior direito, 20 px
     },
   },
@@ -52,7 +52,7 @@ const PRESETS = [
     nome: "Tabela Superior",
     lugar: {
       lideres: { x: 16, y: 16 }, // canto superior esquerdo, 20 px
-      card: { x: 680, y: 814 }, // no centro, 10 px acima da barra
+      card: { x: 660, y: 764 }, // no centro, 10 px acima da barra
       barra: { x: 0, y: 1022 }, // de ponta a ponta, 10 px do fim da tela
     },
   },

@@ -600,6 +600,7 @@ while ($true) {
                         eventTime        = [math]::Round([BitConverter]::ToDouble($buf, $SCORING + $SC_CURRENT_ET), 2)
                         lapsInEvent      = if ($maxLaps -gt 0 -and $maxLaps -lt 100000) { $maxLaps } else { 0 }
                         scOut            = ($gamePhase -eq 6)
+                        gamePhase        = $gamePhase # 3 formacao, 4 contagem para a largada, 5 verde (aviso de carro lento so no verde)
                         sectorFlags      = @([int]$buf[$SCORING + $SC_SECTOR_FLAGS], [int]$buf[$SCORING + $SC_SECTOR_FLAGS + 1], [int]$buf[$SCORING + $SC_SECTOR_FLAGS + 2])
                         trackLocation    = $trackName
                         trackVariation   = $trackVariation

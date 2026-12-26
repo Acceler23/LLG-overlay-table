@@ -254,6 +254,11 @@
 
     return {
       connect,
+      // a sessao e a lista inteira do jogo, como vieram (relogio da sessao)
+      session: () => session,
+      game: () => game,
+      allStandings: () => standings,
+      sessionName: (st) => SESSION_NAMES[Number(st)] || "",
       cars,
       groupKey,
       classColor,

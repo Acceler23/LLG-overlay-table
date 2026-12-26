@@ -243,3 +243,16 @@ test("LMU: nome curto, pais e tracado das pistas da API do jogo", () => {
     setConfig(null);
   }
 });
+
+test("carLogo acha a marca sem diferenciar maiusculas (MAN TGX -> Man)", () => {
+  const { carLogo, setConfig } = require("../overlay/shared/display");
+  setConfig({ carLogos: { Man: "man.truck.png", "*Alfa Romeo": "alfa.romeo.png", Saleen: "saleen.png" } });
+  try {
+    assert.equal(carLogo("MAN TGX"), "man.truck.png");
+    assert.equal(carLogo("Saleen S7-R GT1"), "saleen.png");
+    assert.equal(carLogo("Alfa Romeo 155 V6 TI"), "alfa.romeo.png");
+    assert.equal(carLogo("Stock USA Gen3"), undefined);
+  } finally {
+    setConfig(null);
+  }
+});

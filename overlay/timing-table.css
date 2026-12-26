@@ -1,8 +1,21 @@
+/* Tabela de tempos no estilo do driver card 2027: azul-marinho em degrade,
+   fio azul-claro, Orbitron inclinada (como o logo da liga) e o nome da liga na
+   fonte do logo (Play Pretend). As alturas sao as mesmas de antes e entram nas
+   contas de timing-table.js (TITLE_H, COL_HEADER_H, ROW_H, CLASS_HDR_H,
+   FOOTER_H, SPONSOR_H): 94 px de cabecalho + 22 linhas de 44 px cabem em 1080.
+   Fontes em fonts/ (Orbitron: OFL; Play Pretend: licenca nao comercial). */
+
+@import url("fonts/kanit.css"); /* Kanit nas linhas dos pilotos (fim do arquivo) */
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-SemiBold.ttf") format("truetype"); font-weight: 600; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Black.ttf") format("truetype"); font-weight: 900; }
+@font-face { font-family: "Play Pretend"; src: url("fonts/PlayPretend.otf") format("opentype"); }
+
 html, body {
   margin: 0;
   padding: 0;
   background: transparent;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Orbitron", "Segoe UI", Arial, sans-serif;
   color: #fff;
 }
 
@@ -11,84 +24,517 @@ html, body {
    continuam valendo e nenhum filho com visibility: visible escapa. */
 body.no-session { opacity: 0; }
 
+/* o "italico" do logo da liga: o texto inclinado */
+.sk { display: inline-block; transform: skewX(-10deg); }
+
 #timing-table {
   --table-opacity: 1;
   --row-opacity: 1;
   --team-tint: 0.5; /* intensidade do degrade da equipe, 0 a 1 (slider do painel) */
+  --navy: #013c80;
+  --navy-dark: #02254b;
+  --edge: #5f88b8;
   position: absolute;
   width: 500px;
   max-height: 1080px;
-  background-color: rgba(14, 58, 102, var(--table-opacity));
+  background-color: rgba(2, 37, 75, var(--table-opacity));
   overflow: hidden;
-  border-radius: 10px 0 0 10px;
-  border-top: 2px solid #00c5fd;
-  border-left: 2px solid #00c5fd;
-  border-bottom: 2px solid #00c5fd;
+  border-top: 2px solid var(--edge);
+  border-left: 2px solid var(--edge);
+  border-bottom: 2px solid var(--edge);
   border-right: none;
-  box-shadow: none;
 }
 
-#timing-table .title-bar,
-#timing-table .header {
-  background-color: #0a2d52;
-  border-radius: 0;
+/* ---- cabecalho ----
+   Linha 1 (62 px): a liga, na fonte do logo, e em destaque a sessao com o
+   tempo que falta (ou as voltas), num bloco branco com a ponta inclinada.
+   Linha 2 (32 px): pagina e titulo da coluna da direita.
+   As duas somam 94 px: TITLE_H e COL_HEADER_H de timing-table.js. */
+.title-bar {
+  display: flex;
+  align-items: stretch;
+  height: 62px;
+  box-sizing: border-box;
+  background-color: var(--navy-dark);
 }
+
+.tb-brand,
+.tb-track {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.tb-brand {
+  flex: 1 1 auto;
+  padding: 0 24px 0 14px;
+  background-color: var(--header-color, var(--navy));
+  background-image: linear-gradient(105deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0) 35%, rgba(2, 20, 45, 0.55) 100%);
+  color: #fff;
+}
+
+.tb-line1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-line2 {
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-brand .tb-line1 {
+  font-family: "Play Pretend", "Orbitron", sans-serif;
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  line-height: 1.15;
+  padding-right: 4px;
+}
+
+.tb-brand .tb-line2 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  opacity: 0.85;
+}
+
+.tb-country.empty,
+.tb-line2:empty {
+  display: none;
+}
+
+/* sessao e relogio: o que mais importa no cabecalho */
+.tb-clock {
+  flex: 0 0 230px; /* largura fixa: nao mexe quando o tempo muda */
+  width: 230px;
+  margin-left: -16px; /* a ponta inclinada entra na faixa da liga */
+  padding: 0 14px 0 30px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: var(--navy-dark);
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%);
+  white-space: nowrap;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* a cor do bloco segue a bandeira (timing-table.js, updateClockFlag) */
+.tb-clock.flag-green { background-color: #00ab28; color: #fff; }
+.tb-clock.flag-yellow { background-color: #ffd21f; color: #02254b; }
+.tb-clock.flag-green .tb-session,
+.tb-clock.flag-yellow .tb-session { color: inherit; opacity: 0.85; }
+/* fim da corrida: so a quadriculada, sem texto (o texto fica invisivel para o bloco nao mudar de tamanho) */
+.tb-clock.flag-chequered {
+  background-color: #fff;
+  background-image: repeating-conic-gradient(#000 0% 25%, #fff 0% 50%);
+  background-size: 20px 20px;
+}
+.tb-clock.flag-chequered > * { visibility: hidden; }
+
+.tb-session {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1;
+  color: var(--navy);
+  text-transform: uppercase;
+}
+
+.tb-timer {
+  margin-top: 5px;
+  font-size: 26px; /* timing-table.js diminui ate caber (ULTIMA VOLTA, Volta 12/30) */
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform: skewX(-10deg);
+  padding-right: 3px;
+}
+
+.tb-timer:empty { display: none; }
+
+/* digitos de largura fixa (a Orbitron nao tem): uma caixa por digito e outra
+   para os dois-pontos, montadas por timing-table.js */
+.tb-timer .dg { display: inline-block; width: 0.92em; text-align: center; }
+.tb-timer .cl { display: inline-block; width: 0.2em; text-align: center; } /* o glifo passa um pouco da caixa: dois-pontos mais juntos */
+
+/* sem relogio (tela de pontuacao): so o nome, grande */
+.tb-clock.no-timer .tb-session {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  transform: skewX(-10deg);
+}
+
+/* pista: etiqueta FORA da tabela, a direita, na altura da primeira linha do
+   cabecalho, com a ponta de seta do card. Posicionada por updateTrackTag(). */
+#trackTag {
+  position: absolute;
+  box-sizing: border-box;
+  height: 64px; /* 62 da linha + a borda de cima da tabela */
+  min-width: 200px;
+  max-width: 360px;
+  padding: 0 40px 3px 14px;
+  background: linear-gradient(105deg, #013c80 0%, #013c80 30%, #02254b 100%);
+  box-shadow: inset 0 -3px 0 #5f88b8;
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+  color: #fff;
+  pointer-events: none;
+}
+
+#trackTag .tb-line1 {
+  font-size: 18px;
+  font-weight: 900;
+  transform: skewX(-10deg);
+  padding-right: 4px;
+}
+
+#trackTag .tb-line2 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  opacity: 0.85;
+}
+
+/* segunda linha da etiqueta: bandeira e pais (ou o tracado) */
+.tb-country {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* As bandeiras do repositorio sao quadradas, com uma faixa transparente em
+   cima e embaixo. A caixa 3:2 com object-fit: cover corta essas faixas e
+   mostra so a bandeira. */
+.tb-flag {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 1px;
+}
+
+#trackTag.no-track { display: none; }
+
+/* safety car / FCY na pista: o nome da pista sai e fica so a etiqueta do
+   Race Control, encostada na tabela */
+#trackTag.rc-joined { display: none; }
+
+.header {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #fff;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--navy-dark) 70%);
+  box-shadow: inset 0 -2px 0 rgba(95, 136, 184, 0.6);
+}
+
+.header .col { display: flex; align-items: center; white-space: nowrap; }
+.header .pos { font-size: 13px; font-weight: 900; }
+.header .right { margin-left: auto; opacity: 0.8; }
+
+/* ---- linhas ---- */
+#rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 3px;
+}
+
+/* safety car / FCY: animacao em shared/racecontrol.css. Aqui, a etiqueta fica ao lado da pista */
+#rcPanel, #rcTag { position: absolute; }
+
+.class-header {
+  /* mesma altura de uma linha de piloto (38 + 3 de borda = 41 px): assim a
+     tabela cheia tem a mesma altura em Geral e em Multiclasse. Se mudar,
+     ajuste CLASS_HDR_H em timing-table.js. */
+  box-sizing: border-box;
+  height: 41px;
+  margin-left: 5px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 4px solid transparent;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-style: italic; /* Orbitron nao tem italico: o navegador inclina */
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.row-spacer {
+  min-height: 38px;
+  height: 38px;
+  visibility: hidden;
+  pointer-events: none;
+  margin-left: 5px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 46px 1fr 104px;
+  align-items: stretch;
+  /* 38 + 3 de borda + 3 de espaco = 44 px por linha: cabem 22 em 1080 px.
+     Se mudar, ajuste ROW_H em timing-table.js. A borda de cima tem a cor da
+     classe (timing-table.js). */
+  min-height: 38px;
+  font-size: 18px;
+  background-color: rgba(1, 60, 128, var(--row-opacity));
+  border-top: 3px solid var(--edge);
+  overflow: hidden;
+  margin-left: 5px;
+}
+
+#timing-table.wide-right .row { grid-template-columns: 46px 1fr 154px; }
+
+/* o azul do card escurece para a direita */
+.row:not(.has-team):not(.finished):not(.battle):not(.yellow-flag) {
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(2, 20, 45, 0) 40%, rgba(2, 20, 45, 0.45) 100%);
+}
+
+/* Degrade suave com a cor principal da equipe, a partir da caixa da posicao.
+   Nao se aplica a linha quadriculada (chegada) nem a de bandeira amarela. */
+.row.has-team:not(.finished):not(.yellow-flag) {
+  background-image: linear-gradient(
+    90deg,
+    rgba(var(--team-rgb), calc(var(--team-tint) * 0.7)) 46px,
+    rgba(var(--team-rgb), calc(var(--team-tint) * 0.3)) 40%,
+    rgba(var(--team-rgb), 0) 85%
+  );
+}
+
+/* equipes de cor clara: o nome continua legivel sobre o degrade */
+.row.has-team .name-text { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65); }
+
+.row.player { background-color: rgba(0, 107, 221, var(--row-opacity)); }
+.row.player .name-text { font-weight: 700; }
+
+.row.yellow-flag { background-color: rgba(201, 160, 0, var(--row-opacity)) !important; }
+
+.row.dnf { opacity: 0.55; }
+.row.dnf .right-value { color: #ff6b6b; }
+
+.row.finished {
+  background-image: repeating-conic-gradient(#0a2a4a 0% 25%, #1a4a7a 0% 50%);
+  background-size: 16px 16px;
+  background-color: rgba(1, 60, 128, var(--row-opacity));
+}
+
+.row.finished.player {
+  background-image: repeating-conic-gradient(#0050aa 0% 25%, #0070dd 0% 50%);
+  background-size: 16px 16px;
+  background-color: rgba(0, 107, 221, var(--row-opacity));
+}
+
+/* posicao: caixa na cor da classe com o lado direito inclinado, como o card */
+.pos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 4px 0 0;
+  font-size: 19px;
+  letter-spacing: -0.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  font-style: italic;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+/* pontuacao na corrida: quem abandonou fica marcado DNF no lugar da posicao */
+.col.pos.pos-dnf { font-size: 11px; letter-spacing: 0.5px; }
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  padding-left: 6px;
+  min-width: 0;
+}
+
+.name .logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* algum carro com logo na tabela: quem nao tem (ou ainda esta carregando)
+   guarda o espaco, e os nomes ficam alinhados (timing-table.js) */
+#timing-table.logo-col .name .logo[style*="display:none"],
+#timing-table.logo-col .name .logo[style*="display: none"] {
+  display: block !important;
+  visibility: hidden;
+}
+
+/* nome completo, sempre inteiro: timing-table.js diminui a letra ate caber */
+.name-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+  font-size: 18px;
+  font-weight: 600;
+  font-style: italic;
+  padding-right: 3px;
+}
+
+.sectors {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-style: normal;
+}
+
+.sectors i {
+  display: block;
+  width: 9px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 1px;
+  flex: 0 0 9px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.15);
+  transform: skewX(-10deg);
+  font-style: normal;
+}
+
+.sectors i.sec-yellow { background: #e6c200; }
+.sectors i.sec-green { background: #3dff7a; }
+.sectors i.sec-purple { background: #d24bff; }
+.sectors i.sec-red { background: #ff3b3b; }
+
+.pen-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: #ff3b3b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  font-style: italic;
+}
+
+.pen-badge[hidden] { display: none; }
+
+.pit-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 2px;
+  letter-spacing: 0.5px;
+  margin-left: 6px;
+  font-style: italic;
+}
+
+.pit-badge.pit-in { background: #5eb8ff; color: #003a66; }
+.pit-badge.pit-out { background: #ff8c1a; color: #fff; }
+
+.pos-gain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.pos-gain.pos-up { color: #3dff7a; }
+.pos-gain.pos-down { color: #ff5a5a; }
+
+.right-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 9px;
+  padding-left: 2px;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 700;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* pneus na coluna da direita: os desenhos nao inclinam */
+.right-value.tyres { font-style: normal; }
+
+/* Melhor volta: so negrito. A cor roxa saiu do texto porque o relogio e os
+   setores ja indicam a volta mais rapida. */
+.row.fastest .right-value,
+.right-value.fastest-gap { font-weight: 900; }
+
+/* ACC: cronometro do stint. Numeros de largura fixa para nao tremer ao contar. */
+.right-value.stint-clock { font-variant-numeric: tabular-nums; }
+
+/* ACC: tempo de stint perto do limite (amarelo) e estourado (vermelho) */
+.right-value.stint-warn { color: #ffd21f; }
+.right-value.stint-over { color: #ff5a5a; font-weight: 900; }
+
+.right-value.pos-up { color: #3dff7a; }
+.right-value.pos-down { color: #ff5a5a; }
+.right-value.pos-eq { color: #aaa; }
+
+.right-value.pit-time { color: #5eb8ff; }
+.right-value.pit-exit { color: #ff8c1a; }
+
+.row.flash-up { animation: flashUp 0.5s ease; }
+.row.flash-down { animation: flashDown 0.5s ease; }
+
+/* rodizio: as linhas da pagina nova sobem de baixo, aparecendo */
+.row.slide-in { animation: slideInUp 0.4s ease; }
+@keyframes slideInUp {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* linha branca entre a parte fixa e a que roda (no espaco de 3 px entre as
+   linhas: a altura da tabela nao muda) */
+.row.rot-first { box-shadow: 0 -3px 0 0 rgba(255, 255, 255, 0.9); }
+@keyframes flashUp { from { background-color: rgba(61, 255, 122, 0.55); } }
+@keyframes flashDown { from { background-color: rgba(255, 90, 90, 0.55); } }
 
 /* ---- clima no rodape da tabela (32 px: FOOTER_H em timing-table.js) ---- */
 .weather-bar {
   display: flex;
   gap: 2px;
   height: 32px;
-  background-color: #0a2d52;
-  border-top: 2px solid #00c5fd;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--navy-dark) 70%);
+  border-top: 2px solid var(--edge);
 }
 
 .weather-bar[hidden] { display: none; }
-
-/* ---- patrocinadores no pe da tabela, da altura de 2 linhas (85 px + 2 de
-   borda: SPONSOR_H em timing-table.js). O logo fica numa placa da cor do
-   fundo dele. ---- */
-.sponsor-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 85px;
-  box-sizing: border-box;
-  padding: 0 6px 0 14px;
-  background-color: #0a2d52;
-  border-top: 2px solid #00c5fd;
-}
-
-.sponsor-bar[hidden] { display: none; }
-
-.sp-label {
-  flex: none;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  opacity: 0.8;
-}
-
-.sp-plate {
-  flex: 1;
-  height: 75px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 10px;
-  box-sizing: border-box;
-  border-radius: 6px;
-  transition: opacity 0.3s ease;
-}
-
-.sp-plate.fade { opacity: 0; }
-
-.sp-plate img {
-  max-height: 67px;
-  max-width: 100%;
-  object-fit: contain;
-}
 
 .wb {
   flex: 1;
@@ -108,534 +554,54 @@ body.no-session { opacity: 0; }
 /* com o icone, o nome sai */
 .wb.has-icon .wb-l { display: none; }
 
-.wb-l {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
+.wb-l { font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.8; }
+.wb-v { font-size: 14px; font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; }
+
+/* ---- patrocinadores no pe da tabela, da altura de 2 linhas (85 px + 2 de
+   borda: SPONSOR_H em timing-table.js). O logo fica numa placa da cor do
+   fundo dele. ---- */
+.sponsor-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 85px;
+  box-sizing: border-box;
+  padding: 0 6px 0 14px;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--navy-dark) 70%);
+  border-top: 2px solid var(--edge);
+}
+
+.sponsor-bar[hidden] { display: none; }
+
+.sp-label {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
   opacity: 0.8;
+  font-style: italic;
 }
 
-.wb-v {
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-#rows {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-bottom: 3px;
-}
-
-/* safety car / FCY: animacao em shared/racecontrol.css. Aqui, a etiqueta fica ao lado da pista */
-#rcPanel, #rcTag { position: absolute; }
-
-/* safety car / FCY na pista: o nome da pista sai e fica so a etiqueta do
-   Race Control, encostada na tabela */
-#trackTag.rc-joined {
-  display: none;
-}
-
-/* ---- cabecalho, no estilo do GT World Challenge, nos tons de azul da tabela ----
-   Linha 1: faixa com o campeonato | sessao. A pista fica numa etiqueta fora
-   da tabela, a direita (#trackTag).
-   Linha 2: relogio, pagina e titulo da coluna da direita.
-   As duas somam 94 px (62 + 32): sao o TITLE_H e o COL_HEADER_H de
-   timing-table.js. Se mudar aqui, mude la. */
-.title-bar {
-  display: flex;
-  align-items: stretch;
-  height: 62px;
-  box-sizing: border-box;
-  padding: 0;
-  background-color: #0a2d52;
-}
-
-.tb-brand,
-.tb-track {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  line-height: 1.1;
-  text-transform: uppercase;
-}
-
-.tb-brand {
-  flex: 1 1 auto;
-  padding: 0 10px 0 14px;
-  background-color: var(--header-color, #0b5ed7);
-  color: #fff;
-}
-
-.tb-line1 {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tb-line2 {
-  margin-top: 3px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tb-country.empty,
-.tb-line2:empty {
-  display: none;
-}
-
-.tb-session {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  /* mesma cor da faixa do campeonato, com um fio separando os dois */
-  background-color: var(--header-color, #0b5ed7);
-  border-left: 2px solid rgba(255, 255, 255, 0.35);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-}
-
-/* pista: etiqueta FORA da tabela, a direita, na altura da primeira linha do
-   cabecalho. Posicionada por updateTrackTag() em timing-table.js. */
-#trackTag {
-  position: absolute;
-  box-sizing: border-box;
-  height: 64px; /* 62 da linha + a borda de cima da tabela */
-  min-width: 200px;
-  max-width: 360px;
-  padding: 0 18px 0 14px;
-  background-color: #0a2d52;
-  color: #fff;
-  border: 2px solid #00c5fd;
-  border-left: none;
-  border-radius: 0 10px 10px 0;
-  pointer-events: none;
-}
-
-#trackTag .tb-line1 {
-  font-size: 21px;
-}
-
-#trackTag .tb-line2 {
-  opacity: 0.8;
-}
-
-/* segunda linha da etiqueta: bandeira e pais (ou o tracado) */
-.tb-country {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* As bandeiras do repositorio sao quadradas, com uma faixa transparente em
-   cima e embaixo. A caixa 3:2 com object-fit: cover corta essas faixas e
-   mostra so a bandeira. */
-.tb-flag {
-  flex: 0 0 auto;
-  width: 27px;
-  height: 18px;
-  object-fit: cover;
-  border-radius: 2px;
-}
-
-#trackTag.no-track {
-  display: none;
-}
-
-.header {
-  display: flex;
-  align-items: stretch;
-  height: 32px;
-  box-sizing: border-box;
-  padding: 0 16px 0 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.5px;
-  background-color: #0a2d52;
-}
-
-.header .col {
-  display: flex;
-  align-items: center;
-}
-
-.header .right {
-  margin-left: auto;
-}
-
-/* nome da pagina (Geral, Multiclasse...), ao lado do relogio */
-#timing-table .header .pos {
-  font-size: 15px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.tb-timer {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 84px;
-  margin-right: 12px;
-  padding: 0 10px;
-  background-color: #061d38;
-  color: #fff;
-  font-size: 17px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.tb-timer:empty {
-  display: none;
-}
-
-.tb-timer:empty + .pos {
-  padding-left: 16px;
-}
-
-.header .pos {
-  overflow: visible;
-  white-space: nowrap;
-  text-align: left;
-}
-
-.class-header {
-  background: rgba(0,0,0,0.35);
-  color: #fff;
-  font-weight: 700;
-  font-size: 20px;
-  /* mesma altura de uma linha de piloto (38 + 3 de borda = 41 px): assim a
-     tabela cheia tem a mesma altura em Geral e em Multiclasse. Se mudar,
-     ajuste CLASS_HDR_H em timing-table.js. */
-  box-sizing: border-box;
-  height: 41px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 0.5px;
-  border-left: 4px solid transparent;
-  text-align: center;
-  margin-left: 5px;
-}
-
-.header .right {
-  text-align: right;
-}
-
-.row-spacer {
-  min-height: 38px;
-  height: 38px;
-  visibility: hidden;
-  pointer-events: none;
-  margin-left: 5px;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 46px 1fr 100px;
-  align-items: stretch;
-  /* 38 + 3 de borda + 3 de espaco = 44 px por linha: cabem 22 em 1080 px.
-     Se mudar, ajuste ROW_H em timing-table.js. */
-  min-height: 38px;
-  font-size: 20px;
-  background-color: rgba(14, 66, 165, var(--row-opacity));
-  border-top: 3px solid #3a5a8c;
-  border-radius: 0 0 0 10px;
-  overflow: hidden;
-  margin-left: 5px;
-}
-
-#timing-table.wide-right .row {
-  grid-template-columns: 46px 1fr 150px;
-}
-
-/* Degrade suave com a cor principal da equipe, a partir da caixa da posicao.
-   Nao se aplica a linha quadriculada (chegada) nem a de bandeira amarela. */
-.row.has-team:not(.finished):not(.yellow-flag) {
-  background-image: linear-gradient(
-    90deg,
-    rgba(var(--team-rgb), calc(var(--team-tint) * 0.7)) 46px,
-    rgba(var(--team-rgb), calc(var(--team-tint) * 0.3)) 40%,
-    rgba(var(--team-rgb), 0) 85%
-  );
-}
-
-/* equipes de cor clara: o nome continua legivel sobre o degrade */
-.row.has-team .name-text {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
-}
-
-.row.player {
-  background-color: rgba(0, 107, 221, var(--row-opacity));
-  font-weight: 700;
-}
-
-.row.yellow-flag {
-  background-color: rgba(201, 160, 0, var(--row-opacity)) !important;
-}
-
-.row.dnf {
-  opacity: 0.55;
-}
-
-.row.dnf .right-value {
-  color: #ff6b6b;
-  font-weight: 700;
-}
-
-.row.finished {
-  background-image: repeating-conic-gradient(#0a2a4a 0% 25%, #1a4a7a 0% 50%);
-  background-size: 16px 16px;
-  background-color: rgba(14, 66, 165, var(--row-opacity));
-}
-
-.row.finished.player {
-  background-image: repeating-conic-gradient(#0050aa 0% 25%, #0070dd 0% 50%);
-  background-size: 16px 16px;
-  background-color: rgba(0, 107, 221, var(--row-opacity));
-}
-
-.pos-gain {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  padding: 0 4px;
-  font-size: 16px;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.pos-gain.pos-up {
-  color: #3dff7a;
-}
-
-.pos-gain.pos-down {
-  color: #ff5a5a;
-}
-
-/* ACC: cronometro do stint. Numeros de largura fixa para nao tremer ao contar. */
-.right-value.stint-clock {
-  font-variant-numeric: tabular-nums;
-}
-
-/* ACC: tempo de stint perto do limite (amarelo) e estourado (vermelho) */
-.right-value.stint-warn {
-  color: #ffd21f;
-  font-weight: 700;
-}
-
-.right-value.stint-over {
-  color: #ff5a5a;
-  font-weight: 800;
-}
-
-.right-value.pos-up {
-  color: #3dff7a;
-  font-weight: 700;
-}
-
-.right-value.pos-down {
-  color: #ff5a5a;
-  font-weight: 700;
-}
-
-.right-value.pos-eq {
-  color: #aaa;
-}
-
-.pos {
-  font-weight: 700;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-}
-
-.name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow: hidden;
-  padding-left: 8px;
-  min-width: 0;
-}
-
-.name-text {
+.sp-plate {
   flex: 1;
+  height: 75px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 22px;
-  white-space: nowrap;
-}
-
-.sectors {
   display: flex;
   align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  margin-left: auto;
-  font-style: normal;
-}
-
-.sectors i {
-  display: block;
-  width: 10px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 2px;
-  flex: 0 0 10px;
+  justify-content: center;
+  padding: 2px 10px;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.15);
-  font-style: normal;
+  border-radius: 2px;
+  transition: opacity 0.3s ease;
 }
 
-.sectors i.sec-yellow {
-  background: #e6c200;
-}
+.sp-plate.fade { opacity: 0; }
 
-.sectors i.sec-green {
-  background: #3dff7a;
-}
-
-.sectors i.sec-purple {
-  background: #d24bff;
-}
-
-.sectors i.sec-red {
-  background: #ff3b3b;
-}
-
-.pen-badge {
-  flex-shrink: 0;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: #ff3b3b;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-}
-
-.pen-badge[hidden] {
-  display: none;
-}
-
-.pit-badge {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 4px;
-  letter-spacing: 0.5px;
-  margin-left: 6px;
-}
-
-.pit-badge.pit-in {
-  background: #5eb8ff;
-  color: #003a66;
-}
-
-.pit-badge.pit-out {
-  background: #ff8c1a;
-  color: #fff;
-}
-
-.right-value.pit-time {
-  color: #5eb8ff;
-  font-weight: 700;
-}
-
-.right-value.pit-exit {
-  color: #ff8c1a;
-  font-weight: 700;
-}
-
-.name .logo {
-  width: 30px;
-  height: 30px;
+.sp-plate img {
+  max-height: 67px;
+  max-width: 100%;
   object-fit: contain;
-  flex-shrink: 0;
 }
-
-.right-value {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 8px;
-  padding-left: 2px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  min-width: 0;
-  font-size: 20px;
-  letter-spacing: -0.3px;
-}
-
-/* Melhor volta: so negrito. A cor roxa saiu do texto porque o relogio e os
-   setores ja indicam a volta mais rapida. */
-.row.fastest .right-value,
-.right-value.fastest-gap {
-  font-weight: 700;
-}
-
-/* pontuacao na corrida: quem abandonou fica marcado DNF no lugar da posicao */
-.col.pos.pos-dnf {
-  font-size: 13px;
-  letter-spacing: 0.5px;
-}
-
-.row.flash-up {
-  animation: flashUp 0.5s ease;
-}
-.row.flash-down {
-  animation: flashDown 0.5s ease;
-}
-
-/* rodizio: as linhas da pagina nova sobem de baixo, aparecendo */
-.row.slide-in {
-  animation: slideInUp 0.4s ease;
-}
-@keyframes slideInUp {
-  from { transform: translateY(18px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-/* linha branca entre a parte fixa e a que roda (no espaco de 3 px entre as
-   linhas: a altura da tabela nao muda) */
-.row.rot-first {
-  box-shadow: 0 -3px 0 0 rgba(255, 255, 255, 0.9);
-}
-@keyframes flashUp {
-  from { background-color: rgba(61, 255, 122, 0.55); }
-}
-@keyframes flashDown {
-  from { background-color: rgba(255, 90, 90, 0.55); }
-}
-
 
 /* Relogio da volta mais rapida, ao lado da tabela (so em corrida).
    Os elementos sao criados por updateFastLapClock() em timing-table.js. */
@@ -648,19 +614,15 @@ body.no-session { opacity: 0; }
   box-sizing: border-box;
   padding: 4px 5px;
   background-color: #9b30d0;
-  border-radius: 5px;
+  border-radius: 2px;
   visibility: hidden;
   pointer-events: none;
 }
 
-.fast-lap-clock.visible {
-  visibility: visible;
-}
+.fast-lap-clock.visible { visibility: visible; }
 
 /* ?clock=left: abre espaco a esquerda da tabela para o relogio */
-#timing-table.clock-left {
-  left: 32px;
-}
+#timing-table.clock-left { left: 32px; }
 
 /* ---- Le Mans Ultimate: pneus e energia virtual (VE) ao lado da tabela ----
    Ficam FORA da tabela, a direita de cada linha (como o relogio da volta
@@ -687,13 +649,8 @@ body.no-session { opacity: 0; }
   grid-template-columns: 30px;
 }
 
-.lmu-side.tyre-only .energy {
-  display: none;
-}
-
-.lmu-side.visible {
-  visibility: visible;
-}
+.lmu-side.tyre-only .energy { display: none; }
+.lmu-side.visible { visibility: visible; }
 
 .lmu-side .tyre {
   display: flex;
@@ -703,9 +660,7 @@ body.no-session { opacity: 0; }
 }
 
 /* compostos diferentes na frente e atras: dois circulos menores, encostados */
-.lmu-side .tyre.pair {
-  gap: 0;
-}
+.lmu-side .tyre.pair { gap: 0; }
 
 .lmu-side .tyre.pair .tyre-badge {
   width: 15px;
@@ -717,8 +672,9 @@ body.no-session { opacity: 0; }
 .lmu-side .energy {
   text-align: right;
   padding-right: 3px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 900;
+  font-style: italic;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -726,11 +682,8 @@ body.no-session { opacity: 0; }
 .lmu-side .energy.mid { color: #ffd21f; }
 .lmu-side .energy.low { color: #ff5a5a; }
 
-
 /* ?clock=left no LMU: abre espaco a esquerda para pneus/VE + relogio */
-#timing-table.clock-left.game-lmu {
-  left: 106px;
-}
+#timing-table.clock-left.game-lmu { left: 106px; }
 
 /* "pneu": circulo com a letra do composto, na cor do composto */
 .tyre-badge {
@@ -745,6 +698,8 @@ body.no-session { opacity: 0; }
   border: 2px solid currentColor;
   background: none;
   color: #999;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-style: normal;
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
@@ -757,7 +712,6 @@ body.no-session { opacity: 0; }
 .tyre-badge.hard { color: #ff3b3b; }
 .tyre-badge.wet { color: #3d9bff; }
 .tyre-badge.inter { color: #37c871; }
-
 
 /* pagina "Pneus" da coluna da direita (jogos sem ser o LMU): um pneu visto
    de lado. Disco central na cor do composto com a sigla em preto, um anel
@@ -801,11 +755,7 @@ body.no-session { opacity: 0; }
 }
 
 /* como no HUD do jogo: quatro bolinhas, sem fundo */
-.tyre-cell {
-  border-radius: 50%;
-  background: #999;
-}
-
+.tyre-cell { border-radius: 50%; background: #999; }
 .tyre-cell.soft { background: #f2f2f2; }
 .tyre-cell.medium { background: #ffd21f; }
 .tyre-cell.hard { background: #ff3b3b; }
@@ -820,8 +770,9 @@ body.no-session { opacity: 0; }
   background-color: var(--battle-bg, #ff9d1e) !important;
   background-image: none !important;
   color: var(--battle-fg, #000);
-  font-weight: 700;
 }
+
+#timing-table .row.battle .name-text { font-weight: 700; }
 
 #timing-table .row.battle .name,
 #timing-table .row.battle .right-value {
@@ -834,39 +785,51 @@ body.no-session { opacity: 0; }
 .battle-side {
   position: absolute;
   box-sizing: border-box;
-  width: 66px; /* igual a BATTLE_SIDE_WIDTH em timing-table.js */
+  width: 88px; /* igual a BATTLE_SIDE_WIDTH em timing-table.js */
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 3px;
-  padding: 0 6px;
-  font-size: 18px;
-  font-weight: 800;
+  padding: 0 7px 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 900;
+  font-style: italic;
   font-variant-numeric: tabular-nums;
   color: #fff;
-  background: rgb(14, 66, 165);
-  border-top: 3px solid #3a5a8c;
-  border-radius: 0 0 5px 0;
+  background: linear-gradient(90deg, #013c80, #02254b);
+  border-top: 3px solid #5f88b8;
   visibility: hidden;
   pointer-events: none;
 }
 
 .battle-side small {
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   opacity: 0.7;
 }
 
-.battle-side.visible {
-  visibility: visible;
-}
+.battle-side.visible { visibility: visible; }
 
 /* ?clock=left: a velocidade tambem vai para a esquerda, entao a tabela anda
    mais para a direita para caber (relogio + velocidade, e pneus/VE no LMU) */
-#timing-table.clock-left.battle-has {
-  left: 70px;
-}
+#timing-table.clock-left.battle-has { left: 92px; }
+#timing-table.clock-left.game-lmu.battle-has { left: 124px; }
 
-#timing-table.clock-left.game-lmu.battle-has {
-  left: 102px;
-}
+/* ---- letra das linhas dos pilotos: Kanit, mais legivel em tela pequena
+   (celular). Cabecalho, pista, relogio e rotulos continuam na Orbitron. ---- */
+.row, .battle-side, .lmu-side .energy, .wb-v { font-family: "Kanit", "Segoe UI", Arial, sans-serif; }
+.pos { font-size: 23px; font-weight: 800; letter-spacing: 0; }
+.col.pos.pos-dnf { font-size: 13px; }
+.name-text { font-size: 21px; font-weight: 600; } /* timing-table.js: NAME_PX_MAX/MIN */
+.row.player .name-text, #timing-table .row.battle .name-text { font-weight: 700; }
+.right-value { font-size: 20px; font-weight: 600; }
+.row.fastest .right-value, .right-value.fastest-gap { font-weight: 800; }
+.right-value.stint-over { font-weight: 800; }
+.pen-badge, .pit-badge { font-size: 12px; font-weight: 700; padding: 0 6px; line-height: 18px; }
+.pos-gain { font-size: 16px; font-weight: 700; }
+.battle-side { font-size: 19px; font-weight: 700; }
+.battle-side small { font-size: 10px; font-weight: 600; }
+.lmu-side .energy { font-size: 15px; font-weight: 700; }
+.wb-v { font-size: 17px; font-weight: 700; }

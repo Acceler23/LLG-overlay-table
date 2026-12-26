@@ -1,0 +1,117 @@
+/* Relogio da sessao (session-clock.html). Desenhado em 260 x 110 px
+   (BASE_WIDTH em session-clock.js) e escalado para a largura da janela.
+   Identidade do driver card 2027: bloco branco com os dois lados inclinados,
+   fio azul-claro, Orbitron inclinada, sem sombra. O painel da
+   bandeira amarela desce de baixo do bloco, como a barra de informacoes do
+   driver card, e vira na vertical quando muda o texto. */
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Black.ttf") format("truetype"); font-weight: 900; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: "Orbitron", "Segoe UI", Arial, sans-serif;
+  overflow: hidden;
+}
+
+/* fora da sessao (jogo no menu, sem carros) some, como as outras overlays */
+body.no-session #sc { opacity: 0; }
+
+#sc {
+  position: relative;
+  width: 240px;
+  margin: 6px 10px 6px 14px; /* 14: o painel inclinado passa um pouco para a esquerda */
+  transition: opacity 0.4s;
+}
+
+/* ---- bloco do relogio ---- */
+.sc-main {
+  position: relative;
+  z-index: 2;
+  height: 60px;
+  box-sizing: border-box;
+  padding: 0 24px 3px; /* SIDE_PAD em session-clock.js */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #02254b;
+  box-shadow: inset 0 -3px 0 #5f88b8;
+  /* os dois lados inclinados, na mesma direcao do texto */
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  white-space: nowrap;
+}
+
+.sc-value {
+  font-size: 30px; /* session-clock.js diminui ate caber (ULTIMA VOLTA) */
+  font-weight: 900;
+  line-height: 1;
+  transform: skewX(-10deg);
+  padding-right: 3px;
+}
+
+/* digitos de largura fixa (a Orbitron nao tem): o relogio nao balanca */
+.sc-value .dg { display: inline-block; width: 0.92em; text-align: center; }
+.sc-value .cl { display: inline-block; width: 0.2em; text-align: center; }
+
+/* fim da sessao: so a quadriculada, sem texto */
+.sc-main.chequered {
+  background-color: #fff;
+  background-image: repeating-conic-gradient(#000 0% 25%, #fff 0% 50%);
+  background-size: 20px 20px;
+}
+.sc-main.chequered > * { visibility: hidden; }
+
+/* ---- painel da bandeira amarela: desce de baixo do bloco ---- */
+.sc-flag-clip {
+  position: relative;
+  z-index: 1;
+  height: 40px;
+  /* continua a inclinacao do bloco: comeca onde o bloco termina embaixo */
+  width: 234px;
+  margin-left: -10px;
+  overflow: hidden;
+}
+
+.sc-flag {
+  height: 37px;
+  background: #ffd21f;
+  color: #02254b;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  perspective: 400px;
+  transform: translateY(-100%);
+  transition: transform 0.35s ease-out;
+}
+
+.sc-flag.on { transform: translateY(0); }
+
+.sc-flag-page {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 18px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+
+/* troca de texto: vira na vertical, como a pagina de um livro (igual ao card) */
+.sc-flag-page.flip-out { animation: scFlipOut 0.18s ease-in forwards; }
+.sc-flag-page.flip-in { animation: scFlipIn 0.22s ease-out both; }
+@keyframes scFlipOut { from { transform: rotateX(0); } to { transform: rotateX(90deg); } }
+@keyframes scFlipIn { from { transform: rotateX(-90deg); } to { transform: rotateX(0); } }
+
+.sc-flag-text {
+  display: inline-block;
+  font-size: 18px; /* session-clock.js diminui ate caber */
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  padding-right: 3px;
+}

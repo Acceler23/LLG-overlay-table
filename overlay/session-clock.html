@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relógio da sessão</title>
+  <link rel="stylesheet" href="session-clock.css" />
+</head>
+<body class="no-session">
+  <!-- Relogio da sessao (para o OBS): o tempo que falta ou as voltas
+       (completadas/total). Embaixo, um painel desce com a bandeira amarela:
+       o setor (amarela local), FCY ou safety car. Fim da sessao: quadriculado. -->
+  <div id="sc">
+    <div class="sc-main" id="scMain">
+      <span class="sc-value" id="scValue"></span>
+    </div>
+    <div class="sc-flag-clip">
+      <div class="sc-flag" id="scFlag"><div class="sc-flag-page" id="scFlagPage"><span class="sc-flag-text" id="scFlagText"></span></div></div>
+    </div>
+  </div>
+
+  <script src="shared/demofeed.js"></script>
+  <script src="shared/domguard.js"></script>
+  <script src="shared/names.js"></script>
+  <script src="shared/colors.js"></script>
+  <script src="shared/logos.js"></script>
+  <script src="shared/groups.js"></script>
+  <script src="shared/gaps.js"></script>
+  <script src="shared/framecap.js"></script>
+  <script src="shared/display.js"></script>
+  <script src="drivers-config.js"></script>
+  <script src="ams2-names.js"></script>
+  <script src="lmu-tracks.js"></script>
+  <script src="track-names.js"></script>
+  <script src="shared/livefeed.js"></script>
+  <script src="session-clock.js"></script>
+</body>
+</html>

@@ -170,3 +170,17 @@ test("causador da amarela no LMU: lento, fora do box, no setor sob amarela", () 
   markLmuYellow(payload);
   assert.deepEqual(payload.standings.filter((e) => e.causedYellow), []);
 });
+
+test("carro lento: antes da bandeira verde (formacao, contagem do LMU) nao avisa", () => {
+  let t = 0;
+  const watch = createIncidentWatch({ now: () => t });
+  const tick = (ms, phase, cars) => {
+    t += ms;
+    watch.apply({ session: { state: 5, trackLength: 4000, gamePhase: phase }, standings: cars }, { under: null, scName: null, released: [] });
+  };
+  tick(0, 4, [car("Grid", 10), car("Formacao", 50)]);
+  tick(5000, 4, [car("Grid", 10), car("Formacao", 50)]);
+  assert.deepEqual(watch.status().slow, []);
+  tick(1000, 5, [car("Grid", 10), car("Formacao", 150)]); // verde: o parado agora conta
+  assert.deepEqual(watch.status().slow.map((s) => s.name), ["Grid"]);
+});

@@ -8,17 +8,20 @@
 </head>
 <body class="no-session">
   <div id="timing-table">
-    <!-- cabecalho no estilo do GT World Challenge: campeonato | sessao, e
-         embaixo o relogio, a pagina e o titulo da coluna da direita. A pista
-         fica numa etiqueta FORA da tabela, a direita (#trackTag, la embaixo). -->
+    <!-- cabecalho no estilo do driver card 2027: a liga (fonte do logo) e, em
+         destaque, a sessao com o tempo que falta (ou as voltas). Embaixo, a
+         pagina e o titulo da coluna da direita. A pista fica numa etiqueta FORA
+         da tabela, a direita (#trackTag, la embaixo). -->
     <div class="title-bar">
       <div class="tb-brand"><span class="tb-line1" id="headerTitle"></span><span class="tb-line2" id="headerSubtitle"></span></div>
-      <div class="tb-session" id="sessionLabel">CORRIDA</div>
+      <div class="tb-clock" id="sessionClock">
+        <span class="tb-session" id="sessionLabel">CORRIDA</span>
+        <span class="tb-timer" id="sessionTimer">--:--</span>
+      </div>
     </div>
     <div class="header">
-      <span class="tb-timer" id="sessionTimer">--:--</span>
-      <span class="col pos" id="pageLabel">Geral</span>
-      <span class="col right" id="rightColumnLabel">Intervalo</span>
+      <span class="col pos sk" id="pageLabel">Geral</span>
+      <span class="col right sk" id="rightColumnLabel">Intervalo</span>
     </div>
     <div id="rows"></div>
     <!-- clima no rodape (AMS2 e LMU): icones em assets/weather/ (track_temp.png,

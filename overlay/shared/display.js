@@ -130,7 +130,12 @@
     const name = String(carName || "").toLowerCase();
     const hit = name && Object.keys(logos).find((k) => k.startsWith("*") && k.length > 1 && name.includes(k.slice(1).toLowerCase()));
     if (hit) return logos[hit];
-    return logos[manufacturerName(carName)];
+    const brand = manufacturerName(carName);
+    if (logos[brand]) return logos[brand];
+    // a marca sem diferenciar maiusculas ("MAN TGX" acha a chave "Man")
+    const low = brand.toLowerCase();
+    const key = low && Object.keys(logos).find((k) => !k.startsWith("*") && k.toLowerCase() === low);
+    return key ? logos[key] : undefined;
   }
 
   // Equipe com nome de montadora (ex: "Porsche", "McLaren") usa o logo dela.

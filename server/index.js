@@ -33,6 +33,7 @@ const { compactTracks, compactMultiseasons } = require("./trackStats");
 const { createSessionLog } = require("./sessionLog");
 const { createTrackMap } = require("./trackMap");
 const { createRaceControl } = require("./raceControl");
+const { createLmuDirector } = require("./lmuDirector");
 const { createRaceVoice } = require("./raceVoice");
 
 // Chave do RLT: a do .env tem prioridade; senao, a ultima salva pelo painel.
@@ -968,6 +969,10 @@ app.post("/api/carsets/delete", async (req, res) => {
 const raceControl = createRaceControl(settings, { pollChat: true }); // pollChat: segue o FCY mandado no chat por outro PC
 const lmuToken = (req) => req.get("x-llg-token") || "";
 const lmuReply = (res, out) => res.status(out.ok ? 200 : 403).json(out);
+// camera automatica do LMU (transmissao ou direcao de prova): sem senha, so mexe na camera deste PC
+const lmuDirector = createLmuDirector({ settings });
+app.get("/api/lmu/director", (req, res) => res.json(lmuDirector.status()));
+app.post("/api/lmu/director", (req, res) => res.json(lmuDirector.setMode(req.body && req.body.mode, req.body && req.body.holdSec, req.body && req.body.cameras)));
 
 app.get("/api/lmu/control", (req, res) => {
   const st = raceControl.status();
@@ -1386,6 +1391,7 @@ function handleGamePayload(payload) {
     lmuIdentity.apply(payload); // numero e equipe das pinturas nao oficiais (API local do jogo)
   }
   raceControl.apply(payload); // FCY ligado pelo painel (so no LMU)
+  lmuDirector.apply(payload); // camera automatica (depois do raceControl: usa o causedYellow)
   raceVoice.update(payload && payload.session);
   const data = raceState.apply(payload);
   try {

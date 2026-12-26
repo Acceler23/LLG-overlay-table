@@ -195,6 +195,75 @@ function updateLmuSide(standings, sideOffset) {
 
 // Degrade suave com a cor principal da equipe (RLT) no fundo da linha.
 // A intensidade vem da variavel CSS --team-tint, controlada pelo painel.
+// Nome completo, sempre inteiro: a letra diminui (21 -> 13 px) ate caber no
+// espaco da linha. So refaz a conta quando o nome ou o espaco mudam.
+const NAME_PX_MAX = 21; // Kanit (timing-table.css)
+const NAME_PX_MIN = 13;
+function setFittedName(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+  const room = el.clientWidth;
+  const key = `${text}|${room}`;
+  if (!room || el.dataset.fit === key) return;
+  el.dataset.fit = key;
+  let px = NAME_PX_MAX;
+  el.style.fontSize = `${px}px`;
+  while (px > NAME_PX_MIN && el.scrollWidth > el.clientWidth) {
+    px -= 1;
+    el.style.fontSize = `${px}px`;
+  }
+}
+
+// Relogio da sessao em destaque: letra grande, menor so quando o texto e
+// comprido (ULTIMA VOLTA, Volta 12/30). Sem relogio (pontuacao), o nome da
+// sessao fica grande no lugar. A Orbitron nao tem algarismos de largura fixa
+// (o 1 e bem mais estreito): cada digito vai numa caixa da mesma largura
+// (.dg no CSS) e o relogio nao balanca quando o tempo muda. O bloco branco
+// tem largura fixa (.tb-clock).
+const TIMER_PX_MAX = 26;
+const TIMER_PX_MIN = 14;
+const TIMER_PAD = 44; // padding do bloco branco (30 + 14)
+const escHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function fitSessionTimer() {
+  const timer = document.getElementById("sessionTimer");
+  const clock = document.getElementById("sessionClock");
+  if (!timer || !clock) return;
+  const text = timer.textContent;
+  clock.classList.toggle("no-timer", !text);
+  // quem atualiza o relogio escreve texto puro: aqui ele vira digitos em caixas
+  // (o observador chama de novo, mas ai o texto e o mesmo e ja tem as caixas)
+  // so no relogio (1:52:48, 53:05), que muda a cada segundo; "Volta 6/30" muda
+  // uma vez por volta e fica com o espacamento normal da letra
+  const clockFmt = /^\d{1,2}(:\d{2})+$/.test(text.trim());
+  if (clockFmt && (timer.dataset.raw !== text || !timer.querySelector(".dg, .cl"))) {
+    timer.dataset.raw = text;
+    timer.innerHTML = escHtml(text)
+      .replace(/[0-9]/g, (d) => `<span class="dg">${d}</span>`)
+      .replace(/:/g, '<span class="cl">:</span>');
+  } else timer.dataset.raw = text;
+  if (timer.dataset.fit === text) return;
+  timer.dataset.fit = text;
+  const room = clock.clientWidth - TIMER_PAD;
+  let px = TIMER_PX_MAX;
+  timer.style.fontSize = `${px}px`;
+  while (px > TIMER_PX_MIN && timer.scrollWidth > room) {
+    px -= 1;
+    timer.style.fontSize = `${px}px`;
+  }
+}
+if (typeof MutationObserver !== "undefined") {
+  const timerEl = document.getElementById("sessionTimer");
+  if (timerEl) new MutationObserver(fitSessionTimer).observe(timerEl, { childList: true, characterData: true, subtree: true });
+}
+if (document.fonts && document.fonts.ready) {
+  // as medidas so valem com a Orbitron carregada: refaz tudo quando ela chega
+  document.fonts.ready.then(() => {
+    const t = document.getElementById("sessionTimer");
+    if (t) delete t.dataset.fit;
+    fitSessionTimer();
+    document.querySelectorAll(".name-text").forEach((n) => delete n.dataset.fit);
+  });
+}
+
 function applyTeamTint(el, color) {
   const rgb = color ? LLGColors.toRgb(color) : null;
   el.classList.toggle("has-team", !!rgb);
@@ -222,13 +291,15 @@ try {
   if (savedTint != null) setTeamTint(savedTint, false);
 } catch (_) {}
 
+const SINGLE_CLASS_POS_BG = "#c1c1c1"; // cinza do driver card com uma classe so
+
 function rowBg(hex) {
   const root = document.getElementById("timing-table");
   const op = root ? parseFloat(getComputedStyle(root).getPropertyValue("--row-opacity")) || 1 : 1;
-  const h = String(hex || "#0e42a5").replace("#", "");
+  const h = String(hex || "#013c80").replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const n = parseInt(full, 16);
-  if (Number.isNaN(n)) return `rgba(14,66,165,${op})`;
+  if (Number.isNaN(n)) return `rgba(1,60,128,${op})`;
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   return `rgba(${r},${g},${b},${op})`;
 }
@@ -941,8 +1012,7 @@ function updateHeaderBrand() {
   else logoLoader.hide(flagEl);
   const titleEl = document.getElementById("headerTitle");
   titleEl.textContent = title;
-  // nome comprido: letra menor para caber na faixa sem cortar
-  titleEl.style.fontSize = title.length > 34 ? "13px" : title.length > 28 ? "15px" : title.length > 22 ? "18px" : "";
+  fitHeaderTitle(titleEl);
   document.getElementById("headerSubtitle").textContent = subtitle;
 
   document.getElementById("trackName").textContent = track.name;
@@ -950,6 +1020,34 @@ function updateHeaderBrand() {
   document.querySelector(".tb-country").classList.toggle("empty", !track.layout && !flag);
   document.getElementById("trackTag").classList.toggle("no-track", !track.name);
   updateTrackTag();
+}
+
+// Nome do campeonato na faixa: a maior letra em que cabe numa linha; se nem
+// com TITLE_PX_ONE_LINE cabe, quebra em duas linhas (a maior letra que cabe).
+// Medido na tela, porque a Play Pretend e larga e o numero de letras nao basta.
+const TITLE_PX_MAX = 24;
+const TITLE_PX_ONE_LINE = 14;
+const TITLE_PX_MIN = 11;
+function fitHeaderTitle(titleEl) {
+  const s = titleEl.style;
+  s.whiteSpace = "";
+  s.lineHeight = "";
+  for (let px = TITLE_PX_MAX; px >= TITLE_PX_ONE_LINE; px--) {
+    s.fontSize = `${px}px`;
+    if (titleEl.scrollWidth <= titleEl.clientWidth) return;
+  }
+  s.whiteSpace = "normal";
+  s.lineHeight = "1.05";
+  for (let px = TITLE_PX_ONE_LINE + 4; px >= TITLE_PX_MIN; px--) {
+    s.fontSize = `${px}px`;
+    if (titleEl.scrollHeight <= Math.ceil(px * 1.05 * 2) + 1 && titleEl.scrollWidth <= titleEl.clientWidth) return;
+  }
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    const t = document.getElementById("headerTitle");
+    if (t && t.textContent) fitHeaderTitle(t);
+  });
 }
 
 // A etiqueta da pista fica colada na borda direita da tabela, na altura da
@@ -1043,6 +1141,42 @@ function updateSessionHeader(session) {
   if (table) table.classList.toggle("sc-out", !!(session.scOut || session.fcy));
   latestScOut = !!(session.scOut || session.fcy);
   raceControl.update(session);
+  updateClockFlag(session, leader);
+}
+
+// Cor do bloco da sessao, como a bandeira da corrida:
+//   verde        primeira volta da corrida e a volta da relargada (ate o lider
+//                fechar a volta em que o FCY/SC acabou)
+//   amarelo      FCY ou safety car
+//   quadriculado fim da corrida (lider recebeu a bandeirada), sem texto
+//   branco       o resto
+let restartGreenLap = null; // voltas do lider quando o FCY/SC acabou
+let clockWasYellow = false;
+let clockFlagSession = null;
+function updateClockFlag(session, leader) {
+  const clock = document.getElementById("sessionClock");
+  if (!clock) return;
+  if (clockFlagSession !== latestSessionState) {
+    // sessao nova: nada de relargada pendente
+    clockFlagSession = latestSessionState;
+    restartGreenLap = null;
+    clockWasYellow = false;
+  }
+  const race = isRaceSession();
+  const laps = leader ? Number(leader.lapsCompleted) || 0 : 0;
+  const yellow = !!(session.fcy || session.scOut || session.scCall || session.scIn);
+  let flag = "";
+  if (race && leader && leader.raceState === 3) flag = "chequered";
+  else if (yellow) flag = "yellow";
+  else if (race) {
+    if (clockWasYellow) restartGreenLap = laps; // acabou o FCY/SC: relargada
+    if (restartGreenLap != null && laps > restartGreenLap) restartGreenLap = null; // lider fechou a volta
+    if (laps === 0 || restartGreenLap != null) flag = "green";
+  }
+  clockWasYellow = yellow && race;
+  clock.classList.toggle("flag-green", flag === "green");
+  clock.classList.toggle("flag-yellow", flag === "yellow");
+  clock.classList.toggle("flag-chequered", flag === "chequered");
 }
 
 // Safety car / FCY: painel e etiqueta em shared/racecontrol.js
@@ -1941,14 +2075,18 @@ function renderStandings(standings) {
     }
     el.classList.toggle("player", isAssisted);
     el.classList.remove("fastest", "finished", "dnf", "yellow-flag");
-    el.style.backgroundColor = rowBg(isAssisted ? "#006bdd" : "#0e42a5");
+    el.style.backgroundColor = rowBg(isAssisted ? "#006bdd" : "#013c80");
     const posEl = el.querySelector(".pos");
     posEl.textContent = String(pos || "—");
     posEl.classList.toggle("pos-dnf", pos === "DNF");
-    posEl.style.background = clr || "#0e42a5";
-    posEl.style.color = contrastText(clr || "#0e42a5");
+    // temporada de uma classe so: o cinza claro do driver card
+    const posBg = ((rltConfig && rltConfig.classes) || []).length <= 1 ? SINGLE_CLASS_POS_BG : clr || "#013c80";
+    posEl.style.background = posBg;
+    posEl.style.color = contrastText(posBg);
     applyLogo(el.querySelector(".logo"), row.teamName, row.teamName);
-    el.querySelector(".name-text").textContent = row.displayName || row.driverName || "—";
+    // nome completo (nome e sobrenome do RLT), como na corrida
+    const fullName = row.firstName && row.lastName ? `${row.firstName} ${row.lastName}`.trim() : "";
+    setFittedName(el.querySelector(".name-text"), fullName || row.displayName || row.driverName || "—");
 
     const right = el.querySelector(".right-value");
     const useClass = !!item.classMode;
@@ -2099,7 +2237,7 @@ function updateBattles(standings) {
 // um (como o relogio da volta mais rapida). sideOffset: largura ja ocupada ao
 // lado da tabela. Devolve a largura que esta coluna ocupa (0 se nao ha disputa
 // na tela).
-const BATTLE_SIDE_WIDTH = 66; // px, igual ao .battle-side do CSS
+const BATTLE_SIDE_WIDTH = 88; // px, igual ao .battle-side do CSS
 const BATTLE_SIDE_GAP = 2;
 const battleSideEls = [];
 
@@ -2223,6 +2361,7 @@ function renderNow(standings) {
   table.classList.toggle("battle-on", battleActive());
   table.classList.toggle("battle-has", battleActive() && battleNames.size > 0);
   renderTable(standings);
+  updateLogoColumn();
   fitWeatherBar();
   // ao lado da tabela, nesta ordem: velocidade dos carros em disputa, pneus e
   // VE (LMU) e, por ultimo, o relogio da volta mais rapida
@@ -2230,6 +2369,15 @@ function renderNow(standings) {
   const battleWidth = updateBattleSide(standings, 0);
   const lmuWidth = updateLmuSide(standings, battleWidth);
   updateFastLapClock(standings, lmuWidth || battleWidth);
+}
+
+// Carros genericos (sem logo) junto com carros com logo: a linha sem logo
+// guarda o espaco dele (CSS: #timing-table.logo-col), e os nomes ficam todos
+// alinhados. Sem nenhum logo na tabela, nao sobra espaco vazio.
+function updateLogoColumn() {
+  const table = document.getElementById("timing-table");
+  const any = Array.from(table.querySelectorAll("#rows .name .logo")).some((img) => img.style.display !== "none");
+  table.classList.toggle("logo-col", any);
 }
 
 function renderTable(standings) {
@@ -2246,6 +2394,8 @@ function renderTable(standings) {
   const groupRanks = buildGroupRanks(standings);
 
   const isClassMode = currentPageMode(standings) !== "Geral";
+  // uma classe so: a caixa da posicao fica no cinza claro do driver card
+  const singleClass = new Set(standings.map((e) => groupKey(e, standings))).size <= 1;
   const showLapHighlight = RIGHT_COLUMN_MODES[rightColumnIndex] === "Última volta" || RIGHT_COLUMN_MODES[rightColumnIndex] === "Melhor volta";
 
   // patrocinio: monta sem a faixa; se ninguem ficou de fora (sem rodizio) e
@@ -2434,12 +2584,13 @@ function renderTable(standings) {
       if (entry.causedYellow) {
         el.style.backgroundColor = rowBg("#c9a000");
       } else {
-        el.style.backgroundColor = rowBg(el.classList.contains("player") ? "#006bdd" : "#0e42a5");
+        el.style.backgroundColor = rowBg(el.classList.contains("player") ? "#006bdd" : "#013c80");
       }
     }
     const posEl = el.querySelector(".pos");
-    posEl.style.background = clr;
-    posEl.style.color = contrastText(clr);
+    const posBg = singleClass ? SINGLE_CLASS_POS_BG : clr;
+    posEl.style.background = posBg;
+    posEl.style.color = contrastText(posBg);
 
     if (posChanged) {
       const gained = item.displayPosition < prevPos;
@@ -2452,7 +2603,7 @@ function renderTable(standings) {
         if (entry.causedYellow) {
           el.style.backgroundColor = rowBg("#c9a000");
         } else {
-          el.style.backgroundColor = rowBg(el.classList.contains("player") ? "#006bdd" : "#0e42a5");
+          el.style.backgroundColor = rowBg(el.classList.contains("player") ? "#006bdd" : "#013c80");
         }
       }, 500);
     }
@@ -2486,7 +2637,7 @@ function renderTable(standings) {
 
     // quem abandonou nao tem mais posicao: a coluna da direita ja mostra DNF
     posEl.textContent = isDnf(entry) ? "—" : item.displayPosition;
-    el.querySelector(".name-text").textContent = rltDisplayName(entry);
+    setFittedName(el.querySelector(".name-text"), rltDisplayName(entry));
     // punicao pendente, como na tabela completa
     const penBadge = el.querySelector(".pen-badge");
     const penText = isDnf(entry) ? "" : LLGDisplay.penaltyLabel(entry);

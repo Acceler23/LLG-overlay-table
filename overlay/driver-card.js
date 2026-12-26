@@ -1,10 +1,10 @@
 const WS_URL = `ws://${location.hostname}:${location.port || 8080}/ws`;
 
-// ?base=12: o cartao encosta embaixo, a 12 px do fim da fonte, seja qual for a
-// altura dele (a margem no OBS fica certa). Sem o parametro: no alto, como sempre.
+// ?base=12: o card (com a barra de informacoes) encosta embaixo, a 12 px do fim
+// da fonte (a margem no OBS fica certa). Sem o parametro: no alto, como sempre.
 const BASE_PX = Number(new URLSearchParams(location.search).get("base"));
 if (BASE_PX > 0) {
-  Object.assign(document.body.style, { boxSizing: "border-box", height: "100vh", display: "flex", flexDirection: "column", justifyContent: "flex-end", paddingBottom: `${BASE_PX}px` });
+  Object.assign(document.body.style, { boxSizing: "border-box", height: "100vh", display: "flex", flexDirection: "column", justifyContent: "flex-end", paddingTop: "0", paddingBottom: `${BASE_PX}px` });
   document.getElementById("card").style.flexShrink = "0";
 }
 
@@ -76,13 +76,6 @@ function formatTime(ms) {
   return s.toFixed(3);
 }
 
-// Mesmas regras de logo da tabela (shared/display.js), incluindo a lista
-// TEAM_LOGO_OVERRIDES do drivers-config.js.
-function setBgLogo(img, teamName, carName, variant) {
-  if (!img) return;
-  logoLoader.load(img, LLGDisplay.logoPaths(teamName, carName, teamLogoOverrides, variant, logoPrefer));
-}
-
 // Logo da equipe ("team") ou do carro ("car"), escolhido no painel (igual a tabela)
 let logoPrefer = "team";
 try {
@@ -123,18 +116,8 @@ function setPhoto(entry) {
     img.dataset.file = "";
     return;
   }
-  // A base da foto fica no fim da faixa do nome e ela sobe um pouco acima do
-  // cartao. A altura acompanha a largura da foto (110 px no CSS), sempre com o
-  // mesmo enquadramento: 1,3 x a altura de "100 px acima do cartao ate o fim da
-  // faixa" para cada 100 px de largura. O espaco transparente em cima da pagina
-  // (body padding-top no CSS) precisa caber o quanto ela sobe (~48 px).
-  const identity = document.querySelector(".identity");
-  const bottom = identity.offsetTop + identity.offsetHeight;
-  const box = document.getElementById("photoBox");
-  const height = Math.round((((100 + bottom) * 2) / 3) * (box.offsetWidth / 100));
-  box.style.height = `${height}px`;
-  box.style.top = `${bottom - height}px`;
-  // pasta das fotos escolhida no painel, servida em /overlay/avatars/
+  // pasta das fotos escolhida no painel, servida em /overlay/avatars/. A foto
+  // ocupa a largura da caixa (120 px) e e cortada embaixo, no fim do centro azul.
   const src = `avatars/${encodeURIComponent(file)}?v=${encodeURIComponent(avatarVersion)}`;
   if (img.dataset.file === src) return;
   img.dataset.file = src;
@@ -156,20 +139,12 @@ function rltTeamFullName(entry) {
   return (info && info.teamFullName) || rltTeamName(entry);
 }
 
-// Bloco do logo, embaixo da posicao: na cor principal da equipe (RLT). Devolve
-// a variante do logo para esse fundo, como na pagina de disputas da tabela:
-// "light" (logo claro) em fundo escuro, "dark" (logo escuro) em fundo claro.
-// Sem equipe no RLT: azul padrao do CSS e o logo normal.
-function paintLogoBox(entry) {
-  const box = document.getElementById("logoBox");
+// Equipe de verdade (sem cair no nome do carro): a do RLT ou, sem temporada, a do jogo (LMU)
+function realTeam(entry) {
   const info = rltLookup(entry);
-  const rgb = info && LLGColors.toRgb(info.teamPrimaryColor);
-  if (!rgb) {
-    box.style.removeProperty("--team-bg");
-    return null;
-  }
-  box.style.setProperty("--team-bg", `rgb(${rgb.join(",")})`);
-  return LLGColors.readableOn(rgb) === "#ffffff" ? "light" : "dark";
+  if (info && info.teamName) return { name: info.teamName, full: info.teamFullName || info.teamName, color: info.teamPrimaryColor };
+  if (!rltConfig && entry.teamName) return { name: entry.teamName, full: entry.teamName, color: null };
+  return null;
 }
 
 // Nome da classe, igual ao cabecalho da tabela: classe do RLT quando ha
@@ -243,11 +218,10 @@ function classPosition(entry, standings) {
 
 // ---- pagina de disputas: pedais ----
 // Quando a tabela esta na pagina de disputas (ela avisa pelo WebSocket, ver
-// announceBattleState em timing-table.js), o card troca velocidade, largada e
-// melhor volta por uma barra unica dos pedais: o acelerador enche da esquerda
-// para a direita e o freio da direita para a esquerda, com a marcha e a
-// velocidade ao lado. So aparece se o jogo informa os pedais do carro em foco
-// (por enquanto, o Le Mans Ultimate).
+// announceBattleState em timing-table.js), a barra de informacoes do card vira
+// a dos pedais: o acelerador enche da esquerda e o freio da direita, com a
+// marcha no meio e a velocidade ao lado. So aparece se o jogo informa os pedais
+// do carro em foco (por enquanto, o Le Mans Ultimate).
 const BATTLE_STATE_MAX_AGE_MS = 6000; // a tabela repete o aviso a cada 2 s
 let battlePage = { active: false, standings: null, at: 0 };
 
@@ -257,9 +231,7 @@ function tableAnnounced() {
 }
 
 // Pontuacao na tela: segue o que a TABELA mostra (ela avisa). Sem a tabela
-// aberta, vale o que as teclas pediram aqui mesmo. Antes o card so alternava a
-// propria copia a cada 0 e saia de sincronia (0 sem temporada, card recarregado):
-// a barra dos pedais ficava escondida ate apertar 0 de novo.
+// aberta, vale o que as teclas pediram aqui mesmo.
 function showingStandings() {
   if (tableAnnounced() && typeof battlePage.standings === "boolean") return battlePage.standings;
   return standingsView;
@@ -271,40 +243,144 @@ function showPedals(entry) {
   return typeof entry.throttle === "number" && typeof entry.brake === "number";
 }
 
-function renderPedals(stats, entry) {
-  if (stats.dataset.mode !== "pedals") {
-    // monta uma vez; depois so muda as larguras e os textos (a barra desliza)
-    stats.dataset.mode = "pedals";
-    stats.classList.add("pedals");
-    stats.innerHTML = `
-      <div class="pedal-bar">
+function renderPedals(page, entry) {
+  if (page.dataset.mode !== "inputs") {
+    // monta uma vez; depois so muda as larguras e os textos
+    page.dataset.mode = "inputs";
+    page.className = "info-page inputs";
+    page.innerHTML = `
+      <div class="pedal-track">
         <div class="pedal-fill throttle"></div>
         <div class="pedal-fill brake"></div>
-        <span class="pedal-label left">Acelerador</span>
-        <span class="pedal-label right">Freio</span>
+        <div class="pedal-gear"><span class="sk"></span></div>
       </div>
-      <div class="pedal-box"><div class="v gear"></div><div class="l">Marcha</div></div>
-      <div class="pedal-box"><div class="v speed"></div><div class="l">km/h</div></div>
-    `;
+      <div class="pedal-speed"><span class="sk"></span></div>`;
   }
   const pct = (v) => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
-  stats.querySelector(".pedal-fill.throttle").style.width = pct(entry.throttle);
-  stats.querySelector(".pedal-fill.brake").style.width = pct(entry.brake);
+  page.querySelector(".pedal-fill.throttle").style.width = pct(entry.throttle);
+  page.querySelector(".pedal-fill.brake").style.width = pct(entry.brake);
   const gear = entry.gear;
-  stats.querySelector(".gear").textContent = gear == null ? "—" : gear < 0 ? "R" : gear === 0 ? "N" : String(gear);
-  stats.querySelector(".speed").textContent = typeof entry.speedKmh === "number" ? String(Math.round(entry.speedKmh)) : "—";
+  page.querySelector(".pedal-gear span").textContent = gear == null ? "—" : gear < 0 ? "R" : gear === 0 ? "N" : String(gear);
+  page.querySelector(".pedal-speed span").textContent = typeof entry.speedKmh === "number" ? `${Math.round(entry.speedKmh)} km/h` : "—";
 }
 
-// ---- classificacao: as tres parciais da volta, no estilo do WEC ----
+// ---- LMU: energia virtual e disputa ----
+// Corrida no LMU, carro com energia virtual (nao LMP2/LMP3): fora de disputa a
+// barra mostra so a energia, numa barra degrade com a %, e a estimativa de
+// voltas que ela ainda da (e o gasto por volta), pela media das ultimas voltas
+// completas. Em disputa (o carro da frente ou o de tras da mesma classe a menos
+// de CARD_BATTLE_GAP_S, com o filtro de tempo de shared/battles.js): os pedais e a marcha.
+const CARD_BATTLE_GAP_S = 1.0;
+const VE_LAPS_AVG = 3; // media das ultimas voltas
+const VE_REFILL = 0.02; // subiu mais que isso: reabasteceu no box
+let latestGame = "";
+let latestCamera = null; // LMU: camera atual do jogo (session.camera)
+// LMU com a camera no painel do carro (Dashcam): a barra vira a dos pedais, em qualquer sessao
+const onDashcam = () => latestGame === "lmu" && !!latestCamera && latestCamera.view === "Dashcam";
+let latestTrackLength = 0;
+const cardGaps = LLGGaps.createGapTracker();
+const cardBattles = LLGBattles.createBattleDetector({ gap: CARD_BATTLE_GAP_S });
+const veLaps = new Map(); // nome -> { lap, ve, uses: [] }
+
+function hasVirtualEnergy(entry) {
+  return latestGame === "lmu" && typeof entry.virtualEnergy === "number" && !/LMP\s*[23]/i.test(String(entry.carClass || ""));
+}
+
+// gasto de energia por volta de cada carro (fracao 0 a 1)
+function noteEnergy(list) {
+  list.forEach((e) => {
+    if (!e || !e.name || typeof e.virtualEnergy !== "number") return;
+    const lap = Number(e.lapsCompleted) || 0;
+    const ve = e.virtualEnergy;
+    const st = veLaps.get(e.name);
+    if (!st) {
+      veLaps.set(e.name, { lap, ve, uses: [] });
+      return;
+    }
+    if (ve > st.ve + VE_REFILL) {
+      // reabasteceu: a volta de agora nao serve de medida
+      st.lap = lap;
+      st.ve = ve;
+      return;
+    }
+    if (lap === st.lap) return;
+    const used = st.ve - ve;
+    if (lap === st.lap + 1 && used > 0 && used < 0.5 && (e.pitMode || 0) === 0) {
+      st.uses.push(used);
+      if (st.uses.length > VE_LAPS_AVG) st.uses.shift();
+    }
+    st.lap = lap;
+    st.ve = ve;
+  });
+}
+
+function energyUsePerLap(entry) {
+  const st = veLaps.get(entry.name);
+  if (!st || !st.uses.length) return null;
+  return st.uses.reduce((a, b) => a + b, 0) / st.uses.length;
+}
+
+// disputas da corrida por classe (o ultimo de uma classe nao forma par com o primeiro da outra)
+let cardBattleNames = new Set();
+function noteBattles(list) {
+  if (latestSessionState !== 5) {
+    cardBattles.reset();
+    cardBattleNames = new Set();
+    return;
+  }
+  const t = Date.now();
+  cardGaps.update(list, t);
+  const eligible = (e) => (e.raceState === 3 || e.raceState === 4 || e.raceState === 5 || e.raceState === 6 || (e.pitMode || 0) !== 0 ? null : e);
+  const byClass = new Map();
+  list
+    .slice()
+    .sort((a, b) => (a.position || 999) - (b.position || 999))
+    .forEach((e) => {
+      const key = grouper.key(e, list);
+      if (!byClass.has(key)) byClass.set(key, []);
+      byClass.get(key).push(eligible(e));
+    });
+  const chained = [];
+  byClass.forEach((l) => {
+    if (chained.length) chained.push(null);
+    l.forEach((e) => chained.push(e));
+  });
+  const gapOf = (behind, ahead) => {
+    const g = cardGaps.gap(behind.name, ahead.name, latestTrackLength);
+    return g && !g.laps ? g.sec : null;
+  };
+  cardBattleNames = cardBattles.update(chained, gapOf, t);
+}
+
+function renderEnergy(page, entry) {
+  if (page.dataset.mode !== "energy") {
+    page.dataset.mode = "energy";
+    page.className = "info-page energy";
+    page.innerHTML = `
+      <span class="info-label sk">Energia</span>
+      <div class="ve-track"><div class="ve-empty"></div><div class="ve-pct"><span class="sk"></span></div></div>
+      <span class="ve-est sk"></span>`;
+  }
+  const pct = Math.round(Math.max(0, Math.min(1, entry.virtualEnergy)) * 100);
+  page.querySelector(".ve-empty").style.width = `${100 - pct}%`;
+  page.querySelector(".ve-pct span").textContent = `${pct}%`;
+  const use = energyUsePerLap(entry);
+  let est = "";
+  if (use > 0) {
+    const laps = Math.floor(entry.virtualEnergy / use);
+    const per = (use * 100).toFixed(1).replace(".", ",");
+    est = `${laps} ${laps === 1 ? "VOLTA" : "VOLTAS"} · ${per}%/V`;
+  }
+  page.querySelector(".ve-est").textContent = est;
+}
+
+// ---- treino e classificacao: as tres parciais da volta ----
 // Em cima o nome e a barra da parcial. A barra da parcial em andamento enche
 // com a distancia percorrida nela (setores aprendidos pelo servidor, no mapa
 // da pista); as fechadas ficam cheias, na cor da parcial (shared/sectors.js).
-// Embaixo, UM numero por parcial, para nao poluir:
-//   fechada       a diferenca para a mesma parcial da MELHOR VOLTA do lider da
-//                 classe (verde mais rapido, vermelho mais lento); sem ninguem
-//                 com volta para comparar, o tempo da parcial
-//   em andamento  a soma das diferencas ate ali (Σ), menor e apagada
-//   fim da volta  no S3, ao lado, o total da volta contra a melhor do lider
+// Embaixo, so o delta SOMADO ate o fim daquela parcial contra a melhor volta
+// do lider da classe (verde mais rapido, vermelho mais lento): no S3, o da
+// volta inteira. Parcial aberta, ou sem ninguem para comparar: vazio.
 let trackSectors = null; // { length, starts: [0, inicio do S2, inicio do S3] }
 
 function sectorProgress(entry, i) {
@@ -318,9 +394,9 @@ function sectorProgress(entry, i) {
 function renderSectors(stats, entry) {
   if (stats.dataset.mode !== "sectors") {
     stats.dataset.mode = "sectors";
-    stats.classList.remove("pedals");
+    stats.className = "info-page sectors";
     stats.innerHTML = [0, 1, 2]
-      .map((i) => `<div class="stat sector"><div class="l">S${i + 1}</div><div class="bar"><i></i></div><div class="t"><span class="v"></span><span class="d"></span></div></div>`)
+      .map((i) => `<div class="stat sector"><div class="l sk">S${i + 1}</div><div class="bar"><i></i></div><div class="t sk"><span class="v"></span></div></div>`)
       .join("");
   }
   const sectors = sectorTracker.view(entry.name, Date.now());
@@ -343,52 +419,19 @@ function renderSectors(stats, entry) {
     fill.style.width = `${w}%`;
     fill.dataset.w = String(w);
 
-    let main = "";
-    let mainTone = "";
-    let side = "";
-    let sideTone = "";
-    if (closed) {
-      main = sec.deltaMs != null ? signed(sec.deltaMs) : formatTime(sec.ms);
-      mainTone = sec.deltaMs != null ? tone(sec.deltaMs) : "";
-      if (lapDone && i === 2 && sec.cumMs != null) {
-        side = `${signed(sec.cumMs)}`;
-        sideTone = tone(sec.cumMs);
-      }
-    } else if (open && i > 0 && sectors[i - 1].cumMs != null) {
-      side = `${signed(sectors[i - 1].cumMs)}`;
-      sideTone = tone(sectors[i - 1].cumMs);
-    }
+    const has = closed && sec.cumMs != null;
+    const main = has ? signed(sec.cumMs) : "";
     const v = cell.querySelector(".v");
-    const d = cell.querySelector(".d");
     if (v.textContent !== main) v.textContent = main;
-    v.className = `v ${mainTone}`.trim();
-    if (d.textContent !== side) d.textContent = side;
-    d.className = `d ${sideTone}`.trim();
+    v.className = `v ${has ? tone(sec.cumMs) : ""}`.trim();
   });
-}
-
-// classificacao e time attack: o card mostra as parciais da volta
-function isQualifying() {
-  return latestSessionState === 3 || latestSessionState === 6;
 }
 
 const sectorTracker = LLGSectors.createSectorTracker();
 
+// treino, classificacao e time attack: o card mostra as parciais da volta
 function isTimedSession() {
   return latestSessionState === 1 || latestSessionState === 2 || latestSessionState === 3 || latestSessionState === 6;
-}
-
-// Diferenca da melhor volta do piloto para a melhor volta da classe dele.
-function classLeaderGap(entry, standings) {
-  const mine = Number(entry.fastestLapMs);
-  if (!(mine > 0)) return "—";
-  const key = grouper.key(entry, standings);
-  let best = mine;
-  (standings || []).forEach((e) => {
-    if (e.fastestLapMs > 0 && e.fastestLapMs < best && grouper.key(e, standings) === key) best = e.fastestLapMs;
-  });
-  if (mine <= best) return "Líder";
-  return `+${((mine - best) / 1000).toFixed(3)}`;
 }
 
 function findPlayer(standings) {
@@ -423,6 +466,183 @@ function findStandingsRow(entry) {
   return null;
 }
 
+// ---- velocidade maxima de cada piloto na sessao (o jogo manda a de agora) ----
+const topSpeed = new Map();
+function noteTopSpeeds(list) {
+  (list || []).forEach((e) => {
+    if (!e || !e.name || typeof e.speedKmh !== "number" || !(e.speedKmh < 500)) return;
+    if (e.speedKmh > (topSpeed.get(e.name) || 0)) topSpeed.set(e.name, e.speedKmh);
+  });
+}
+
+// ---- entrada animada: toda vez que o card estava escondido e aparece ----
+const INTRO_MS = 950; // a barra de informacoes desce depois que o card montou
+let introUntil = 0;
+let cardShown = false;
+function playIntro() {
+  const card = document.getElementById("card");
+  card.classList.remove("pre"); // no mesmo quadro em que a entrada comeca: nada aparece antes
+  card.classList.remove("play");
+  void card.offsetWidth; // recomeca as animacoes
+  card.classList.add("play");
+  dropInfo(false);
+  introUntil = Date.now() + INTRO_MS;
+  setTimeout(render, INTRO_MS + 20);
+}
+// Fonte do OBS escondida e mostrada de novo: entra de novo. Ao esconder, o card
+// ja se apaga: o OBS guarda o ultimo quadro da fonte e o mostra por um instante
+// quando ela volta; com o card apagado, esse quadro e vazio e a entrada comeca
+// limpa (sem o card inteiro piscando antes).
+window.addEventListener("obsSourceVisibleChanged", (e) => {
+  const visible = !!(e && e.detail && e.detail.visible);
+  const card = document.getElementById("card");
+  if (!visible) {
+    card.classList.add("pre");
+    card.classList.remove("play");
+    dropInfo(false);
+    return;
+  }
+  if (cardShown) playIntro();
+  else card.classList.remove("pre");
+});
+
+// ---- barra de informacoes ----
+// Uma informacao por vez; a cada INFO_PAGE_MS vira para a proxima, na vertical,
+// como a pagina de um livro. No treino e na classificacao: as tres parciais. Na
+// pagina de disputas da tabela: os pedais. Ao aparecer (ou trocar de tipo), desce.
+const INFO_PAGE_MS = 5000;
+let infoMode = "";
+let infoIdx = 0;
+let infoItems = [];
+let flipping = false;
+
+// desce a barra (on) ou recolhe na hora
+function dropInfo(on) {
+  const info = document.getElementById("info");
+  if (!on) {
+    info.style.transition = "none";
+    info.classList.remove("on");
+    void info.offsetWidth;
+    info.style.transition = "";
+    return;
+  }
+  info.classList.add("on");
+}
+
+function showItems(page) {
+  if (page.dataset.mode !== "items") {
+    page.dataset.mode = "items";
+    page.className = "info-page";
+    page.innerHTML = '<span class="info-label sk"></span><span class="info-value sk"></span>';
+  }
+  const it = infoItems[infoIdx % infoItems.length];
+  page.firstChild.textContent = it.label;
+  page.lastChild.textContent = it.value;
+}
+
+setInterval(() => {
+  if (infoMode !== "items" || infoItems.length < 2 || flipping || Date.now() < introUntil) return;
+  const page = document.getElementById("infoPage");
+  flipping = true;
+  page.classList.add("flip-out");
+  setTimeout(() => {
+    infoIdx = (infoIdx + 1) % Math.max(1, infoItems.length);
+    page.classList.remove("flip-out");
+    if (infoItems.length) showItems(page);
+    page.classList.add("flip-in");
+    setTimeout(() => {
+      page.classList.remove("flip-in");
+      flipping = false;
+    }, 240);
+  }, 180);
+}, INFO_PAGE_MS);
+
+const lapsText = (n) => `${n} ${n === 1 ? "volta" : "voltas"}`;
+
+// as informacoes do piloto, na ordem; as sem dado ficam de fora
+function itemsFor(entry) {
+  const out = [];
+  const add = (label, value) => value != null && value !== "" && value !== "—" && out.push({ label, value: String(value) });
+  if (showingStandings() && rltConfig && rltConfig.standingsRows && rltConfig.standingsRows.length) {
+    const row = findStandingsRow(entry);
+    if (!row) return out;
+    // temporada com mais de uma classe: posicao, pontos e gap DENTRO da classe do piloto
+    const multiClass = (rltConfig.classes || []).length > 1 && row.classUniqueName && row.classUniqueName !== "—";
+    const posOf = (r) => (multiClass ? r.classPosition : r.position);
+    const ptsRaw = (r) => Number(multiClass ? (r.classPointsRaw != null ? r.classPointsRaw : r.pointsRaw) : r.pointsRaw) || 0;
+    const pos = posOf(row) != null && posOf(row) < 999 ? `P${posOf(row)}` : null;
+    const cls = multiClass ? (rltConfig.classes || []).find((c) => c.uniqueName === row.classUniqueName) : null;
+    add(multiClass ? `Campeonato ${(cls && cls.abbreviation) || row.className || ""}`.trim() : "Campeonato", pos);
+    add("Pontos", multiClass ? (row.classPoints != null ? row.classPoints : row.points) : row.points);
+    let gap = null;
+    if (!multiClass && row.gapToLeader != null && String(row.gapToLeader).trim() !== "") gap = row.gapToLeader;
+    else {
+      const group = multiClass ? rltConfig.standingsRows.filter((r) => r.classUniqueName === row.classUniqueName) : rltConfig.standingsRows;
+      const diff = ptsRaw(group.reduce((a, b) => (ptsRaw(a) >= ptsRaw(b) ? a : b))) - ptsRaw(row);
+      gap = diff > 0 ? `-${diff}` : "Líder";
+    }
+    add("Gap para o líder", gap);
+    return out;
+  }
+  add("Última volta", entry.lastLapMs > 0 ? formatTime(entry.lastLapMs) : null);
+  add("Melhor volta", entry.fastestLapMs > 0 ? formatTime(entry.fastestLapMs) : null);
+  const start = grouper.startPosition(entry, latestStandings);
+  add("Largada", start != null ? `P${start}` : null);
+  const top = topSpeed.get(entry.name);
+  add("Velocidade máxima", top > 0 ? `${Math.round(top)} km/h` : null);
+  const stint = entry.pit && entry.pit.stintLaps;
+  add("Idade dos pneus", typeof stint === "number" ? lapsText(stint) : null);
+  return out;
+}
+
+function renderInfo(entry) {
+  const page = document.getElementById("infoPage");
+  let mode = "items";
+  const hasPedals = typeof entry.throttle === "number" && typeof entry.brake === "number";
+  if (showPedals(entry) || (hasPedals && onDashcam() && !showingStandings())) mode = "inputs";
+  else if (isTimedSession() && !showingStandings()) mode = "sectors"; // treino e classificacao
+  else if (latestSessionState === 5 && !showingStandings() && hasVirtualEnergy(entry)) {
+    // LMU na corrida: em disputa os pedais e a marcha; fora dela, a energia
+    const pedals = typeof entry.throttle === "number" && typeof entry.brake === "number";
+    mode = pedals && cardBattleNames.has(entry.name) ? "inputs" : "energy";
+  }
+  infoItems = mode === "items" ? itemsFor(entry) : [];
+  if (mode === "items" && !infoItems.length) mode = "";
+  if (mode !== infoMode) {
+    // tipo novo: recolhe e desce de novo
+    infoMode = mode;
+    infoIdx = 0;
+    flipping = false;
+    page.dataset.mode = "";
+    dropInfo(false);
+  }
+  if (!mode) return;
+  if (mode === "inputs") renderPedals(page, entry);
+  else if (mode === "energy") renderEnergy(page, entry);
+  else if (mode === "sectors") renderSectors(page, entry);
+  else if (!flipping) showItems(page);
+  if (Date.now() >= introUntil) dropInfo(true);
+}
+
+// Nome do piloto sempre inteiro: a letra diminui ate caber
+let fittedName = "";
+function fitDriverName(text, withPhoto) {
+  const key = `${text}|${withPhoto}`;
+  if (key === fittedName) return;
+  fittedName = key;
+  const box = document.querySelector(".driver");
+  document.getElementById("driverName").textContent = text;
+  for (let px = 30; px >= 15; px--) {
+    box.style.fontSize = `${px}px`;
+    if (box.scrollWidth <= box.clientWidth) break;
+  }
+}
+
+function loadOrHide(img, paths) {
+  if (paths.length) logoLoader.load(img, paths);
+  else logoLoader.hide(img);
+}
+
 // redesenho com o limite de FPS do painel (shared/framecap.js)
 function render() {
   return LLGFrameCap.run(renderNow, []);
@@ -433,103 +653,62 @@ function renderNow() {
   const entry = findPlayer(latestStandings);
   if (!entry) {
     card.classList.add("hidden");
+    cardShown = false;
     return;
   }
   card.classList.remove("hidden");
+  if (!cardShown) {
+    cardShown = true;
+    playIntro();
+  }
 
-  const overall = entry.position || 0;
-  // raceState do jogo: 4 desclassificado, 5 retirado, 6 DNF. Quem abandonou
-  // nao tem mais posicao.
-  const dnf = entry.raceState === 4 || entry.raceState === 5 || entry.raceState === 6;
-  const classPos = dnf ? "DNF" : classPosition(entry, latestStandings) || overall;
-  document.getElementById("posClass").textContent = dnf ? "—" : classPos || "—";
-  document.getElementById("posOverall").textContent = dnf ? "DNF" : overall || "—";
-  // Com uma classe so na sessao, a posicao geral e a da classe sao o mesmo
-  // numero: o de baixo (geral) so aparece em multiclasse ou para avisar o DNF.
+  // uma classe so: esquerda e faixa de cima em cinza, sem o nome da classe
   const classCount = new Set(latestStandings.map((e) => grouper.key(e, latestStandings))).size;
-  document.getElementById("posOverall").style.display = classCount > 1 || dnf ? "" : "none";
+  const multi = classCount > 1;
+  card.classList.toggle("single", !multi);
+  const classBg = multi ? classColor(entry) : "#c1c1c1";
+  card.style.setProperty("--class", classBg);
+  card.style.setProperty("--class-text", LLGColors.readableOnColor(classBg));
+  document.getElementById("className").textContent = multi ? classLabel(entry) || "" : "";
 
-  // nome e cor da classe pelas mesmas regras da tabela
-  const classBar = document.getElementById("classBar");
-  const classNameEl = document.getElementById("className");
-  classNameEl.textContent = classLabel(entry) || "—";
-  const classBg = classColor(entry);
-  classBar.style.background = classBg;
-  // texto preto ou branco conforme a cor da classe (ex: Super Trofeo e branca)
-  classNameEl.style.color = LLGColors.readableOnColor(classBg);
+  // posicao: na classe com mais de uma; quem abandonou fica com DNF
+  // (raceState do jogo: 4 desclassificado, 5 retirado, 6 DNF)
+  const dnf = entry.raceState === 4 || entry.raceState === 5 || entry.raceState === 6;
+  const pos = dnf ? "DNF" : String((multi ? classPosition(entry, latestStandings) : null) || entry.position || "—");
+  const posEl = document.getElementById("posNum");
+  posEl.textContent = pos;
+  posEl.classList.toggle("long", pos.length > 2);
 
-  const team = rltTeamName(entry);
-  document.getElementById("driverName").textContent = rltDisplayName(entry) || entry.name || "—";
-  document.getElementById("teamName").textContent = rltTeamFullName(entry) || "—";
-  document.getElementById("raceNum").textContent = rltRaceNumber(entry);
+  // equipe: a faixa de baixo na cor dela (branca sem equipe)
+  const team = realTeam(entry);
+  const rgb = team && LLGColors.toRgb(team.color);
+  const teamBg = rgb ? `rgb(${rgb.join(",")})` : "#ffffff";
+  card.style.setProperty("--team", teamBg);
+  card.style.setProperty("--team-text", LLGColors.readableOnColor(teamBg));
+  const teamVariant = LLGColors.readableOnColor(teamBg) === "#ffffff" ? "light" : "dark";
+  const teamLogos = (variant) => (team ? LLGDisplay.logoPaths(team.name, "", teamLogoOverrides, variant, "team").filter(Boolean) : []);
+  const carName = LLGDisplay.carDisplayName(entry.carName);
+  const carFile = LLGDisplay.carLogo(entry.carName) || null;
+  const carLogos = carFile ? [`cars/${carFile}`] : [];
 
-  setBgLogo(document.getElementById("bgLogo"), team, entry.carName, paintLogoBox(entry));
-  setPhoto(entry);
-
-  const stats = document.getElementById("stats");
-  // pagina de disputas da tabela: barra dos pedais, marcha e velocidade
-  if (showPedals(entry)) {
-    renderPedals(stats, entry);
-    return;
-  }
-  if (stats.dataset.mode === "pedals") {
-    stats.dataset.mode = "";
-    stats.classList.remove("pedals");
-  }
-  // pontuacao so com temporada do RLT aplicada
-  if (stats.dataset.mode === "sectors" && !(isQualifying() && !(showingStandings() && rltConfig && rltConfig.standingsRows && rltConfig.standingsRows.length))) {
-    stats.dataset.mode = "";
-  }
-  if (showingStandings() && rltConfig && rltConfig.standingsRows && rltConfig.standingsRows.length) {
-    const row = findStandingsRow(entry);
-    // temporada com mais de uma classe: posicao, pontos e gap DENTRO da classe do
-    // piloto (o RLT pontua cada classe a parte); com uma classe so, o geral
-    const multiClass = ((rltConfig.classes || []).length > 1) && row && row.classUniqueName && row.classUniqueName !== "—";
-    const posOf = (r) => (multiClass ? r.classPosition : r.position);
-    const ptsRaw = (r) => Number(multiClass ? (r.classPointsRaw != null ? r.classPointsRaw : r.pointsRaw) : r.pointsRaw) || 0;
-    const champPos = row && posOf(row) != null && posOf(row) < 999 ? posOf(row) : "—";
-    const pts = row ? (multiClass ? (row.classPoints != null ? row.classPoints : row.points) : row.points) : null;
-    let gap = "—";
-    if (!multiClass && row && row.gapToLeader != null && String(row.gapToLeader).trim() !== "") {
-      gap = row.gapToLeader;
-    } else if (row && rltConfig.standingsRows && rltConfig.standingsRows.length) {
-      const group = multiClass ? rltConfig.standingsRows.filter((r) => r.classUniqueName === row.classUniqueName) : rltConfig.standingsRows;
-      const leader = group.reduce((a, b) => (ptsRaw(a) >= ptsRaw(b) ? a : b));
-      const diff = ptsRaw(leader) - ptsRaw(row);
-      gap = diff <= 0 ? "—" : `-${diff}`;
-    }
-    const cls = multiClass ? (rltConfig.classes || []).find((c) => c.uniqueName === row.classUniqueName) : null;
-    const champLabel = multiClass ? `Campeonato ${(cls && cls.abbreviation) || row.className || ""}`.trim() : "Campeonato";
-    stats.innerHTML = `
-      <div class="stat"><div class="v">${champPos}</div><div class="l">${champLabel}</div></div>
-      <div class="stat"><div class="v">${pts != null ? pts : "—"}</div><div class="l">Pontos</div></div>
-      <div class="stat"><div class="v">${gap}</div><div class="l">Gap líder</div></div>
-    `;
-  } else if (isQualifying()) {
-    renderSectors(stats, entry);
-  } else if (isTimedSession()) {
-    // treino: velocidade, melhor volta e diferenca pro lider da classe
-    const speed = typeof entry.speedKmh === "number" ? `${Math.round(entry.speedKmh)} km/h` : "—";
-    const fl = entry.fastestLapMs ? formatTime(entry.fastestLapMs) : "—";
-    stats.innerHTML = `
-      <div class="stat"><div class="v">${speed}</div><div class="l">Velocidade</div></div>
-      <div class="stat"><div class="v">${fl}</div><div class="l">Melhor volta</div></div>
-      <div class="stat"><div class="v">${classLeaderGap(entry, latestStandings)}</div><div class="l">Líder da classe</div></div>
-    `;
+  fitDriverName(rltDisplayName(entry) || entry.name || "—", card.classList.contains("has-photo"));
+  const num = rltRaceNumber(entry);
+  document.getElementById("raceNum").textContent = num ? `#${num}` : "";
+  if (multi) {
+    // multiclasse: carro no centro, equipe embaixo (logo na esquerda, nome na faixa)
+    loadOrHide(document.getElementById("row2Logo"), carLogos);
+    document.getElementById("row2Text").textContent = carName;
+    loadOrHide(document.getElementById("teamLogo"), teamLogos(teamVariant));
+    document.getElementById("teamText").textContent = team ? team.full : "";
   } else {
-    // corrida: velocidade, posicao de largada e melhor volta. A posicao atual ja
-    // esta em destaque a esquerda (na classe), entao a largada tambem e na classe
-    // (a posicao de largada geral vem do servidor, server/raceState.js)
-    const startInClass = grouper.startPosition(entry, latestStandings);
-    const start = startInClass != null ? startInClass : "—";
-    const speed = typeof entry.speedKmh === "number" ? `${Math.round(entry.speedKmh)} km/h` : "—";
-    const fl = entry.fastestLapMs ? formatTime(entry.fastestLapMs) : "—";
-    stats.innerHTML = `
-      <div class="stat"><div class="v">${speed}</div><div class="l">Velocidade</div></div>
-      <div class="stat"><div class="v">${start}</div><div class="l">Largada</div></div>
-      <div class="stat"><div class="v">${fl}</div><div class="l">Melhor volta</div></div>
-    `;
+    // uma classe: equipe no centro, carro embaixo (sem equipe: o carro no centro)
+    loadOrHide(document.getElementById("row2Logo"), team ? teamLogos("light") : carLogos);
+    document.getElementById("row2Text").textContent = team ? team.full : carName;
+    logoLoader.hide(document.getElementById("teamLogo"));
+    document.getElementById("teamText").textContent = team ? carName : "";
   }
+  setPhoto(entry);
+  renderInfo(entry);
 }
 
 // O servidor manda a "versao" dos arquivos da overlay ao conectar e de tempos
@@ -540,6 +719,15 @@ function checkBuildId(id) {
   if (!id) return;
   if (overlayBuildId === null) overlayBuildId = id;
   else if (id !== overlayBuildId) location.reload();
+}
+
+// sessao nova (estado ou pista): gasto de energia e disputas do zero
+let cardSessionKey = null;
+function sessionChanged(session) {
+  const key = session ? `${session.state}|${session.trackLocation || ""}` : null;
+  if (key === cardSessionKey) return false;
+  cardSessionKey = key;
+  return true;
 }
 
 function connect() {
@@ -558,9 +746,23 @@ function connect() {
         if (session && session.state != null) {
           const st = Number(session.state);
           const next = Number.isNaN(st) ? null : st;
-          if (next !== latestSessionState) sectorTracker.reset(); // sessao nova: parciais do zero
+          if (next !== latestSessionState) {
+            sectorTracker.reset(); // sessao nova: parciais e velocidades do zero
+            topSpeed.clear();
+          }
           latestSessionState = next;
         }
+        latestGame = (payload && payload.game) || "";
+        latestCamera = (session && session.camera) || null;
+        if (session && Number(session.trackLength) > 0) latestTrackLength = Number(session.trackLength);
+        if (sessionChanged(session)) {
+          veLaps.clear();
+          cardGaps.reset();
+          cardBattles.reset();
+        }
+        noteEnergy(latestStandings);
+        noteBattles(latestStandings);
+        noteTopSpeeds(latestStandings);
         sectorTracker.update(latestStandings, (e) => grouper.key(e, latestStandings), Date.now());
         render();
       } else if (msg.type === "hello") {

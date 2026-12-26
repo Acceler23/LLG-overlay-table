@@ -19,6 +19,7 @@ const NEAR_M = 300; // so carros perto um do outro na pista se ultrapassam
 const OVERTAKE_CONFIRM_MS = 1500;
 const MAX_ITEMS = 100;
 const RACE_STATE = 5;
+const GREEN_PHASE = 5; // mGamePhase do LMU: antes disso (formacao, contagem, grid) andar devagar e normal
 // LMU: o jogo so informa a amarela por setor (mSectorFlag), nao por carro.
 // Causador: abaixo disto, fora do box, num setor sob amarela.
 const LMU_SECTOR_YELLOW = 1; // conferido no jogo com um carro parado na pista
@@ -187,7 +188,11 @@ function createIncidentWatch(opts = {}) {
     const t = now();
     const session = (payload && payload.session) || {};
     const cars = Number(session.state) === RACE_STATE ? ((payload && payload.standings) || []).filter((e) => e && e.name && !outOfRace(e) && !inPit(e)) : [];
-    if (ctx.under) {
+    const beforeGreen = typeof session.gamePhase === "number" && session.gamePhase < GREEN_PHASE;
+    if (beforeGreen) {
+      [...slowOpen.keys()].forEach((n) => closeSlow(n, t)); // volta de formacao: sem aviso de carro lento
+      order = new Map();
+    } else if (ctx.under) {
       [...slowOpen.keys()].forEach((n) => closeSlow(n, t)); // com SC/FCY andar devagar e normal
       overtaking(t, cars, session.trackLength, ctx, session.eventTime);
     } else {

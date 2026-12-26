@@ -1,11 +1,19 @@
 /* Letreiro dos lideres (leaders-bar.html). Desenhado em 1300 px de largura
    (BASE_WIDTH em leaders-bar.js) e escalado para a janela. Cores da liga: as
-   mesmas da tabela de tempos. */
+   mesmas da tabela de tempos: a identidade do driver card 2027 (azul-marinho
+   em degrade, fio azul-claro, Orbitron inclinada). O nome da liga usa a fonte
+   do logo (Play Pretend). */
+@import url("fonts/kanit.css"); /* Kanit nas linhas dos pilotos (fim do arquivo) */
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-SemiBold.ttf") format("truetype"); font-weight: 600; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Black.ttf") format("truetype"); font-weight: 900; }
+@font-face { font-family: "Play Pretend"; src: url("fonts/PlayPretend.otf") format("opentype"); }
+
 html, body {
   margin: 0;
   padding: 0;
   background: transparent;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Orbitron", "Segoe UI", Arial, sans-serif;
   color: #fff;
   overflow: hidden;
 }
@@ -14,19 +22,19 @@ html, body {
 body.no-session #lb { opacity: 0; }
 
 #lb {
-  --league: #0b5ed7;
-  --navy: rgba(14, 58, 102, 0.94);
-  --navy-dark: #0a2d52;
-  --edge: #00c5fd;
+  --league: #013c80;
+  --navy: #013c80;
+  --navy-dark: #02254b;
+  --edge: #5f88b8;
   --row-h: 26px;
   display: inline-flex;
   align-items: stretch;
   margin: 4px;
-  border: 2px solid var(--edge);
-  border-radius: 8px;
+  border-bottom: 3px solid var(--edge);
+  border-top: 1px solid var(--edge);
   overflow: hidden;
-  background: var(--navy);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(90deg, rgba(1, 60, 128, 0.96) 0%, rgba(2, 37, 75, 0.96) 60%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
   transition: opacity 0.4s;
 }
 
@@ -34,9 +42,15 @@ body.no-session #lb { opacity: 0; }
 .lb-brand {
   display: flex;
   flex-direction: column;
-  width: 214px;
+  position: relative;
+  z-index: 1;
+  width: 228px;
   flex: none;
-  border-right: 2px solid var(--edge);
+  margin-right: -14px; /* a ponta da seta entra nas colunas */
+  padding-right: 14px;
+  box-sizing: border-box;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  background: var(--navy-dark);
 }
 
 .lb-track {
@@ -46,7 +60,8 @@ body.no-session #lb { opacity: 0; }
   align-items: center;
   justify-content: center;
   padding: 4px 8px;
-  background: var(--league);
+  background-color: var(--header-color, var(--league));
+  background-image: linear-gradient(105deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0) 35%, rgba(2, 20, 45, 0.5) 100%);
   text-align: center;
   min-height: 0;
 }
@@ -66,6 +81,9 @@ body.no-session #lb { opacity: 0; }
   border-top: 2px solid var(--edge);
   overflow: hidden;
 }
+
+/* o "italico" do logo da liga: a Orbitron nao tem, o navegador inclina */
+.lb-track-name, .lb-status, .lb-tag, .lb-row { font-style: italic; }
 
 .lb-foot.has-sponsor { height: 42px; }
 .lb-foot.has-sponsor .lb-league { font-size: 16px; }
@@ -100,6 +118,7 @@ body.no-session #lb { opacity: 0; }
 }
 
 .lb-track-name {
+  padding-right: 3px;
   font-size: 22px;
   font-weight: 900;
   line-height: 1.05;
@@ -114,20 +133,23 @@ body.no-session #lb { opacity: 0; }
 /* nome comprido: duas linhas (o tamanho da letra vem de fitTrackName) */
 .lb-track.two { padding: 2px 8px; }
 .lb-track.two .lb-track-name { white-space: normal; text-wrap: balance; line-height: 1; }
-.lb-track.two .lb-status { margin-top: 2px; font-size: 22px; line-height: 1.05; }
+.lb-track.two .lb-status { margin-top: 2px; font-size: 19px; line-height: 1.05; }
 
 .lb-status {
-  margin-top: 3px;
-  font-size: 24px;
-  font-weight: 800;
+  margin-top: 4px;
+  font-size: 21px;
+  font-weight: 900;
   line-height: 1.1;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.lb-status .dg { display: inline-block; width: 0.92em; text-align: center; }
+.lb-status .cl { display: inline-block; width: 0.2em; text-align: center; }
+
 .lb-status small {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   opacity: 0.85;
   margin: 0 3px;
@@ -136,8 +158,9 @@ body.no-session #lb { opacity: 0; }
 .lb-league {
   min-width: 0;
   padding: 0 8px;
+  font-family: "Play Pretend", "Segoe UI", Arial, sans-serif;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: 1px;
   text-align: center;
   text-transform: uppercase;
@@ -150,37 +173,40 @@ body.no-session #lb { opacity: 0; }
 .lb-cols {
   display: flex;
   align-items: stretch;
-  padding: 4px 0;
+  padding: 4px 0 4px 14px; /* 14: a ponta da seta do bloco da pista */
 }
 
 .lb-col {
   display: flex;
+  flex-direction: column; /* faixa da classe em cima, pilotos embaixo */
   width: 338px;
   padding: 0 7px;
   overflow: hidden;
 }
 
-.lb-col + .lb-col { border-left: 1px solid rgba(0, 197, 253, 0.45); }
+.lb-col + .lb-col { border-left: 1px solid rgba(95, 136, 184, 0.55); }
 
-/* classe da coluna (com mais de uma classe): faixa na cor dela */
+/* classe da coluna (com mais de uma classe): faixa horizontal na cor dela, no
+   lugar da primeira linha; os pilotos (P1 a P3) vem embaixo (leaders-bar.js) */
 .lb-tag {
   display: none;
   flex: none;
-  width: 20px;
-  margin-right: 6px;
-  border-radius: 3px;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  text-align: center;
-  font-size: 12px;
+  height: calc(var(--row-h) - 3px);
+  margin-bottom: 3px;
+  padding: 0 14px;
+  align-items: center;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); /* inclinada, como as caixas da tabela */
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: 0.8px;
+  font-style: italic;
+  letter-spacing: 1.5px;
+  line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
 }
 
-.lb-col.has-tag .lb-tag { display: block; }
+.lb-col.has-tag .lb-tag { display: flex; }
 
 .lb-rows {
   flex: 1;
@@ -195,14 +221,16 @@ body.no-session #lb { opacity: 0; }
   align-items: center;
   column-gap: 6px;
   height: var(--row-h);
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1;
 }
 
 .lb-row.empty { visibility: hidden; }
+.lb-row[hidden] { display: none; }
 
 .lb-pos {
+  font-weight: 900;
   text-align: right;
   font-variant-numeric: tabular-nums;
   opacity: 0.95;
@@ -227,7 +255,7 @@ body.no-session #lb { opacity: 0; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0.2px;
+  padding-right: 3px;
 }
 
 .lb-gap {
@@ -238,9 +266,10 @@ body.no-session #lb { opacity: 0; }
 }
 
 .lb-gap.leader {
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 900;
   letter-spacing: 1px;
-  color: var(--edge);
+  color: #8fb7e6;
 }
 
 .lb-row.player .lb-name { color: #ffd34d; }
@@ -255,3 +284,10 @@ body.no-session #lb { opacity: 0; }
   from { transform: translateY(100%); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* ---- letra das linhas dos pilotos: Kanit, mais legivel em tela pequena
+   (celular). Pista, volta, liga e classe continuam na Orbitron. ---- */
+.lb-row { font-family: "Kanit", "Segoe UI", Arial, sans-serif; font-size: 19px; font-weight: 600; }
+.lb-pos { font-weight: 800; }
+.lb-gap { font-weight: 700; }
+.lb-gap.leader { font-size: 14px; font-weight: 800; }

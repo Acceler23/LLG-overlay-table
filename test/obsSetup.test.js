@@ -55,7 +55,7 @@ test("montar: troca de preset esconde as do outro, tira o G-force e nao duplica"
 
   await o.setup.setup({ preset: "superior" });
   assert.deepEqual(o.noAr(), ["Jogo", "LLG Barra", "LLG Driver card", "LLG Lideres"]);
-  assert.equal(Math.round(o.get("LLG Driver card").t.positionX), Math.round(680 * (2560 / 1920)));
+  assert.equal(Math.round(o.get("LLG Driver card").t.positionX), Math.round(660 * (2560 / 1920)));
 
   await o.setup.setup({ preset: "lateral" });
   assert.deepEqual(o.noAr(), ["Jogo", "LLG Driver card", "LLG Mapa", "LLG Tabela"]);

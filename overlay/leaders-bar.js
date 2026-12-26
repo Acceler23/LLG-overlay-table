@@ -1,5 +1,5 @@
 // overlay/leaders-bar.js
-// Letreiro dos lideres (para o OBS): a pista e a volta a esquerda e colunas de
+// Letreiro dos lideres (para o OBS): a sessao e o tempo (ou a volta) a esquerda e colunas de
 // 4 pilotos, com o logo do carro e a diferenca para o lider (o da classe, com
 // mais de uma classe). Quais classes aparecem em cada coluna: shared/leadercols.js.
 // Dados, nomes e diferencas: shared/livefeed.js (o mesmo da barra de rolagem).
@@ -7,7 +7,7 @@
 // botao Rodizio do painel vira os dois).
 
 const BASE_WIDTH = 1300; // largura do desenho em px (leaders-bar.css)
-const ROWS = 4;
+const ROWS = 4; // linhas de piloto por coluna; com a faixa da classe em cima, uma a menos
 
 // ---- rodizio: o mesmo tempo da tabela (painel) ----
 let rotateTick = 0;
@@ -95,7 +95,7 @@ function columnElement(i) {
   return col;
 }
 
-// Nome da pista sempre inteiro: a letra diminui ate 18 px numa linha e, se ainda
+// Nome da sessao sempre inteiro: a letra diminui ate 18 px numa linha e, se ainda
 // nao couber, o nome vai para duas linhas.
 const trackBox = document.querySelector(".lb-track");
 const trackEl = document.getElementById("lbTrack");
@@ -117,6 +117,18 @@ function fitTrackName(name) {
   fits(19, 12, (px) => trackEl.scrollWidth <= trackEl.clientWidth && trackEl.scrollHeight <= px * 2 + 4);
 }
 
+// Tempo ou voltas, centralizado. A Orbitron nao tem algarismos de largura fixa
+// (o 1 e bem mais estreito): no formato de relogio cada digito vai numa caixa
+// da mesma largura (.dg no CSS), e o texto nao balanca quando o tempo muda.
+const statusEl = document.getElementById("lbStatus");
+function setStatus(html) {
+  if (statusEl.dataset.raw === html) return;
+  statusEl.dataset.raw = html;
+  if (/^\d{1,2}(:\d{2})+$/.test(html)) {
+    statusEl.innerHTML = html.replace(/[0-9]/g, (d) => `<span class="dg">${d}</span>`).replace(/:/g, '<span class="cl">:</span>');
+  } else statusEl.innerHTML = html;
+}
+
 // redesenho no limite de FPS do painel (shared/framecap.js)
 function render() {
   return LLGFrameCap.run(renderNow, []);
@@ -126,12 +138,18 @@ function renderNow() {
   const groups = buildGroups();
   document.body.classList.toggle("no-session", !groups.length);
   if (!groups.length) return;
-  const { columns } = LLGLeaderCols.layout(groups, rotateTick, ROWS);
   const multi = groups.length > 1;
+  // mais de uma classe: a faixa da classe ocupa a primeira linha, e cada
+  // coluna mostra do P1 ao P3
+  const rows = multi ? ROWS - 1 : ROWS;
+  const { columns } = LLGLeaderCols.layout(groups, rotateTick, rows);
 
   const overall = groups.reduce((acc, g) => (!acc || (g.items[0].e.position || 999) < (acc.position || 999) ? g.items[0].e : acc), null);
-  fitTrackName(feed.trackName());
-  document.getElementById("lbStatus").innerHTML = feed.statusHtml(overall);
+  // em cima o nome da sessao (no lugar da pista); embaixo so o tempo ou as voltas
+  const session = feed.session() || {};
+  const st = Number(session.state);
+  fitTrackName(feed.sessionName(st) || "");
+  setStatus(st === 5 ? feed.statusHtml(overall) : LLGLiveFeed.clock(session.timeRemainingSec));
   document.getElementById("lbLeague").textContent = feed.leagueName();
 
   while (colsEl.children.length > columns.length) colsEl.lastChild.remove();
@@ -154,7 +172,8 @@ function renderNow() {
     lastPageKeys[i] = c.pageKey;
 
     col.querySelectorAll(".lb-row").forEach((row, r) => {
-      const it = c.items[r];
+      row.hidden = r >= rows; // a linha que a faixa da classe tomou
+      const it = r < rows ? c.items[r] : null;
       row.classList.toggle("empty", !it);
       if (!it) return;
       row.classList.toggle("player", !!it.e.isPlayer);

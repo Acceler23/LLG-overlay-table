@@ -1,0 +1,11 @@
+/* Kanit (OFL, fonts/Kanit-OFL.txt): a letra das linhas dos pilotos (nome,
+   posicao, intervalos e tempos) na tabela, nos lideres e na barra. Mais
+   legivel que a Orbitron em tela pequena (celular). Tem italico de verdade. */
+@font-face { font-family: "Kanit"; src: url("Kanit-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; }
+@font-face { font-family: "Kanit"; src: url("Kanit-MediumItalic.ttf") format("truetype"); font-weight: 500; font-style: italic; }
+@font-face { font-family: "Kanit"; src: url("Kanit-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; }
+@font-face { font-family: "Kanit"; src: url("Kanit-SemiBoldItalic.ttf") format("truetype"); font-weight: 600; font-style: italic; }
+@font-face { font-family: "Kanit"; src: url("Kanit-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Kanit"; src: url("Kanit-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; }
+@font-face { font-family: "Kanit"; src: url("Kanit-ExtraBold.ttf") format("truetype"); font-weight: 800 900; font-style: normal; }
+@font-face { font-family: "Kanit"; src: url("Kanit-ExtraBoldItalic.ttf") format("truetype"); font-weight: 800 900; font-style: italic; }

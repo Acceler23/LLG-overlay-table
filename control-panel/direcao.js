@@ -493,12 +493,32 @@ function unlockAlerts() {
 }
 document.addEventListener("click", unlockAlerts);
 
+// Avisos desligados: os audios da contagem e das bandeiras (opcao "Tocar a
+// contagem e os avisos", server/raceVoice.js) tambem param. Ao religar, os
+// audios voltam so se estavam ligados quando este botao desligou.
+const VOICE_WAS_KEY = "llgRcVoiceWasOn";
+async function syncVoice(on) {
+  try {
+    if (!on) {
+      const st = await api("/api/voice");
+      localStorage.setItem(VOICE_WAS_KEY, st.on ? "1" : "0");
+      if (st.on) await api("/api/voice", { on: false });
+    } else if (localStorage.getItem(VOICE_WAS_KEY) === "1") {
+      localStorage.removeItem(VOICE_WAS_KEY);
+      await api("/api/voice", { on: true });
+    }
+  } catch (_) {
+    // sem servidor: fica so o bipe desta tela
+  }
+}
+
 document.getElementById("soundBtn").addEventListener("click", () => {
   soundOn = !soundOn;
   try {
     localStorage.setItem(SOUND_KEY, soundOn ? "1" : "0");
   } catch (_) {}
   showSoundButton();
+  syncVoice(soundOn);
 });
 
 function beep() {

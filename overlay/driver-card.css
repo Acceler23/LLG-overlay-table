@@ -1,355 +1,262 @@
+/* Driver card 2027 (driver-card.html). Desenhado em 600 x 191 px:
+     y 0-32    faixa de cima, na cor da classe (cinza com uma classe so), com a
+               ponta da seta no fim (y 0-12)
+     y 12-151  esquerda (0-105): posicao; centro azul (105-540) com a ponta da
+               seta ate x 600
+     y 124-151 faixa de baixo na cor da equipe (branca sem equipe), com a ponta
+               de baixo da seta ate y 163
+     y 151-191 barra de informacoes ou dos pedais (desce de dentro do card)
+   A foto do piloto sai do cartao para cima ate y -46: a pagina guarda esse
+   espaco (body padding-top ou ?base= em driver-card.js).
+   Fonte Orbitron (OFL, fonts/Orbitron-OFL.txt), inclinada como o logo da liga. */
+
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-SemiBold.ttf") format("truetype"); font-weight: 600; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Orbitron"; src: url("fonts/Orbitron-Black.ttf") format("truetype"); font-weight: 900; }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
   background: transparent;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Orbitron", "Segoe UI", Arial, sans-serif;
   color: #fff;
   overflow: hidden;
 }
 
-/* espaco transparente em cima: a foto do piloto sai do cartao ~48 px para cima */
+/* espaco transparente em cima: a foto sai do cartao ate 46 px para cima */
 body { padding-top: 50px; }
 
 #card {
+  --class: #c1c1c1;
+  --class-text: #000;
+  --team: #ffffff;
+  --team-text: #000;
   position: relative;
-  display: flex;
-  width: 560px;
-  min-height: 120px;
-  border-radius: 6px;
-  box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+  width: 600px;
+  height: 195px;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.45));
 }
 
 #card.hidden { display: none; }
+/* fonte escondida no OBS: apagado, esperando a entrada (driver-card.js) */
+#card.pre { visibility: hidden; }
 
-/* ---- foto do piloto, a direita do nome, saindo do cartao para cima ----
-   Largura fixa (110 px); a foto ocupa a largura e e cortada embaixo no fim da
-   faixa do nome (a altura e calculada em driver-card.js), entao qualquer
-   formato de arquivo cabe. Sem fundo: a foto aparece recortada sobre o video. */
+/* o "italico" do logo da liga: o texto inclinado */
+.sk { display: inline-block; transform: skewX(-10deg); }
+
+/* ---- partes do card: a forma fica no ::before; o recorte da propria parte e o da animacao de entrada ---- */
+.part { position: absolute; }
+.part::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+
+.p-left { left: 0; top: 12px; width: 105px; height: 88px; display: flex; align-items: center; justify-content: center; padding-top: 18px; }
+.p-left::before { background: var(--class); }
+#card.single .p-left { height: 139px; padding-top: 0; }
+
+.p-top { left: 0; top: 0; width: 540px; height: 32px; display: flex; align-items: flex-end; padding: 0 0 2px 10px; }
+.p-top::before { background: var(--class); clip-path: polygon(0 12px, 530px 12px, 530px 0, 540px 12px, 540px 32px, 0 32px); }
+
+.p-blue { left: 105px; top: 12px; width: 495px; height: 139px; }
+.p-blue::before {
+  background: linear-gradient(105deg, #013c80 0%, #013c80 22%, #02254b 62%, #02254b 100%);
+  clip-path: polygon(0 20px, 435px 20px, 435px 0, 495px 69.5px, 435px 139px, 435px 112px, 0 112px);
+}
+
+.p-team { left: 0; top: 100px; width: 540px; height: 63px; }
+.p-team::before { background: var(--team); clip-path: polygon(0 0, 105px 0, 105px 24px, 540px 24px, 540px 51px, 530px 63px, 530px 51px, 0 51px); }
+#card.single .p-team::before { clip-path: polygon(105px 24px, 540px 24px, 540px 51px, 530px 63px, 530px 51px, 105px 51px); }
+
+/* ---- textos ---- */
+.class-name {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 18px;
+  text-transform: uppercase;
+  color: var(--class-text);
+  white-space: nowrap;
+}
+#card.single .class-name { display: none; }
+
+.pos {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--class-text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+}
+#card.single .pos { font-size: 54px; }
+.pos.long { font-size: 30px; } /* DNF */
+
+.identity {
+  position: absolute;
+  left: 12px;
+  top: 22px;
+  width: 413px; /* sem foto: ate o comeco da ponta; com foto, menos (abaixo) */
+  height: 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+#card.has-photo .identity { width: 332px; }
+
+.driver {
+  font-size: 30px; /* driver-card.js diminui ate caber */
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  padding-right: 6px; /* a inclinacao nao corta a ultima letra */
+}
+
+.row2 { display: flex; align-items: center; gap: 8px; min-width: 0; height: 28px; }
+.row2-logo { height: 26px; max-width: 46px; object-fit: contain; flex: none; }
+.row2-logo:not([src]), .row2-logo[src=""] { display: none; }
+.row2-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.race-num { flex: none; font-size: 24px; font-weight: 900; padding-right: 4px; }
+.race-num:empty { display: none; }
+
+.team-logo-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 105px;
+  height: 51px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+}
+.team-logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.team-logo-box img:not([src]) { display: none; }
+#card.single .team-logo-box { display: none; }
+
+.team-text {
+  position: absolute;
+  left: 117px;
+  top: 24px;
+  max-width: 400px;
+  height: 27px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 27px;
+  color: var(--team-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- foto do piloto ---- */
 .photo {
   display: none;
   position: absolute;
-  top: -100px; /* driver-card.js acerta a posicao e a altura */
-  right: 8px;
-  width: 110px;
+  left: 455px;
+  top: -46px;
+  width: 120px;
+  height: 170px; /* termina no fim do centro azul (y 124) */
   overflow: hidden;
   pointer-events: none;
-  z-index: 2;
 }
-
 #card.has-photo .photo { display: block; }
-#card.has-photo .names { padding-right: 110px; }
+.photo img { display: block; width: 100%; height: auto; }
 
-.photo img {
-  display: block;
-  width: 100%;
-  height: auto;
+/* ---- barra de informacoes: desce de dentro do card ---- */
+.info-clip { position: absolute; left: 0; top: 151px; width: 530px; height: 44px; overflow: hidden; }
+.info {
+  height: 40px;
+  background: #013c80;
+  border-bottom: 3px solid #5f88b8;
+  perspective: 500px;
+  transform: translateY(-100%);
+  transition: transform 0.35s ease-out;
 }
+.info.on { transform: translateY(0); }
 
-/* ---- coluna da esquerda: posicao em cima, logo da equipe embaixo ---- */
-.pos-col {
-  width: 72px;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  color: #ffffff;
-  border-radius: 6px 0 0 6px;
-  overflow: hidden;
-}
-
-/* posicao: fundo neutro, sem a cor da equipe */
-.pos-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 4px 6px;
-  background: #0a2d52;
-}
-
-/* logo da equipe na cor principal dela (sem equipe no RLT: azul padrao) */
-.logo-box {
-  flex: 1;
+.info-page {
+  height: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 6px;
-  background: var(--team-bg, #0e42a5);
-}
-
-.logo-box .team-logo {
-  max-width: 58px;
-  max-height: 44px;
-  object-fit: contain;
-}
-
-.pos-num {
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.pos-ord {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: lowercase;
-  opacity: 0.85;
-  margin-top: 2px;
-}
-
-.main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background: #0a2d52;
-  border-radius: 0 6px 6px 0;
-  overflow: hidden;
-}
-
-.class-bar {
-  position: relative;
-  background: rgba(14, 66, 165, 0.95);
-  padding: 6px 14px;
-  overflow: hidden;
-  border-bottom: 2px solid #00c5fd;
-  min-height: 32px;
-  display: flex;
-  align-items: center;
-}
-
-.class-name {
-  position: relative;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  z-index: 1;
-}
-
-.identity {
-  display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px 8px;
-  background: rgba(14, 66, 165, 0.85);
+  padding: 0 14px;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
 }
+/* troca de informacao: vira na vertical, como a pagina de um livro */
+.info-page.flip-out { animation: flipOut 0.18s ease-in forwards; }
+.info-page.flip-in { animation: flipIn 0.22s ease-out both; }
+@keyframes flipOut { from { transform: rotateX(0); } to { transform: rotateX(90deg); } }
+@keyframes flipIn { from { transform: rotateX(-90deg); } to { transform: rotateX(0); } }
 
-.num {
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #7ec8ff;
-  width: 50px;
-  line-height: 1;
-  text-align: center; /* numero centralizado no espaco entre a posicao e o nome */
-  flex-shrink: 0;
-}
+.info-label { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+.info-value { font-size: 21px; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.names {
-  min-width: 0;
-  flex: 1;
-}
+/* pedais: acelerador (verde) enche da esquerda, freio (vermelho) da direita, marcha no meio */
+.info-page.inputs { padding: 0 12px 0 6px; }
+.pedal-track { position: relative; flex: 1; height: 28px; background: #02254b; overflow: hidden; }
+.pedal-fill { position: absolute; top: 0; bottom: 0; width: 0; transition: width 0.12s linear; }
+.pedal-fill.throttle { left: 0; background: #00ab28; }
+.pedal-fill.brake { right: 0; background: #ff0000; }
+.pedal-gear { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; }
+.pedal-speed { flex: none; width: 118px; text-align: right; font-size: 20px; font-weight: 900; }
 
-.driver {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.15;
-}
+/* LMU (carros com energia virtual): a energia numa barra degrade, a % e a estimativa */
+.info-page.energy { gap: 10px; padding: 0 12px 0 14px; }
+.ve-track { position: relative; flex: 1; height: 24px; background: linear-gradient(90deg, #ff3b3b 0%, #ffd21f 35%, #2fe06a 75%); overflow: hidden; }
+.ve-empty { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: #02254b; transition: width 0.4s linear; }
+.ve-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #001a38, 0 0 6px #001a38; }
+.ve-est { flex: none; font-size: 16px; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ve-est:empty { display: none; }
 
-.team {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 1px;
-  background: rgba(0,0,0,0.25);
-  border-top: 1px solid rgba(0,197,253,0.25);
-}
-
-.stat {
-  background: #0a2d52;
-  padding: 8px 10px;
-  text-align: center;
-}
-
-.stat .v {
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.stat .l {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  opacity: 0.55;
-  margin-top: 2px;
-}
-
-/* classificacao: parciais S1, S2 e S3 no estilo do WEC. Em cima o nome da
-   parcial e uma barra, os dois na cor da parcial: roxo melhor da classe,
-   verde melhor do piloto, amarelo pior, vermelho volta invalidada, cinza
-   ainda nao fechada. Embaixo, a diferenca para a mesma parcial da melhor
-   volta do lider da classe e, menor, a soma das diferencas ate ali. */
+/* classificacao: as tres parciais lado a lado */
+.info-page.sectors { gap: 8px; padding: 0 8px; }
 .stat.sector {
   --sector: rgba(255, 255, 255, 0.28);
-  padding: 5px 10px 5px;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 6px auto;
+  column-gap: 6px;
+  row-gap: 3px;
+  align-items: center;
 }
-
-.stat.sector .l {
-  color: var(--sector);
-  opacity: 1;
-  margin-top: 0;
-  font-size: 15px;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 1px;
-  line-height: 1;
-}
-
-/* trilho da barra; o preenchimento (i) e a distancia percorrida na parcial em
-   andamento, ou cheio na cor da parcial quando fechada */
-.stat.sector .bar {
-  height: 6px;
-  margin: 3px -2px 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-.stat.sector .bar i {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: 3px;
-  background: var(--sector);
-  transition: width 0.25s linear;
-}
+.stat.sector .l { grid-row: 1 / 3; font-size: 15px; font-weight: 900; color: var(--sector); }
+.stat.sector .bar { height: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.stat.sector .bar i { display: block; height: 100%; width: 0; background: var(--sector); transition: width 0.3s linear; }
 .stat.sector.running .bar i { background: rgba(255, 255, 255, 0.85); }
 .stat.sector.running .l { color: #fff; }
-
-/* diferenca da parcial e, ao lado, a soma ate ali (verde: na frente do lider) */
-.stat.sector .t {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 7px;
-  min-height: 19px;
-  white-space: nowrap;
-}
-
-.stat.sector .v {
-  font-size: 16px;
-}
-
-.stat.sector .d {
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-}
-.stat.sector .d:empty, .stat.sector .v:empty { display: none; }
-
-.stat.sector .v { font-variant-numeric: tabular-nums; }
+.stat.sector .t { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; overflow: hidden; }
+.stat.sector .v { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.stat.sector .v:empty { display: none; }
 .stat.sector .ahead { color: #2fe06a; }
 .stat.sector .behind { color: #ff6b6b; }
-
 .stat.sector.purple { --sector: #c44dff; }
 .stat.sector.green { --sector: #2fe06a; }
 .stat.sector.yellow { --sector: #ffd21f; }
 .stat.sector.red { --sector: #ff3b3b; }
 
-/* ---- pagina de disputas: barra dos pedais, marcha e velocidade ----
-   Uma barra so: o acelerador (verde) enche da esquerda para a direita e o
-   freio (vermelho) da direita para a esquerda. */
-.stats.pedals {
-  grid-template-columns: 1fr 74px 84px;
-}
+/* ---- entrada (card estava escondido e aparece) ----
+   1. a esquerda, com a posicao, sobe de baixo para cima
+   2. com ela completa: a faixa de cima vai da esquerda para a direita ate a
+      ponta da seta; o centro azul vai junto, um pouco mais rapido; a faixa da
+      equipe tambem, um pouco mais lenta
+   3. a foto aparece; depois a barra de informacoes desce (driver-card.js) */
+#card.play .p-left { animation: revUp 0.3s ease-out both; }
+#card.play .p-top { animation: revRight 0.5s ease-in-out 0.3s both; }
+#card.play .p-blue { animation: revRight 0.38s ease-in-out 0.3s both; }
+#card.play .p-team { animation: revRight 0.62s ease-in-out 0.3s both; }
+#card.play .photo { animation: photoIn 0.35s ease-out 0.62s both; }
 
-.pedal-bar {
-  position: relative;
-  margin: 9px 12px;
-  min-height: 28px;
-  border-radius: 6px;
-  background: #061d38;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-
-.stats.pedals > * {
-  background-color: #0a2d52;
-}
-
-.stats.pedals > .pedal-bar {
-  background-color: #061d38;
-  outline: 9px solid #0a2d52; /* a margem em volta da barra fica na cor do card */
-}
-
-.pedal-fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  transition: width 0.1s linear;
-}
-
-.pedal-fill.throttle {
-  left: 0;
-  background: linear-gradient(#3fe06f, #1fa84a);
-}
-
-.pedal-fill.brake {
-  right: 0;
-  background: linear-gradient(#ff5a4d, #d32a22);
-}
-
-.pedal-label {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 10px;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-}
-
-.pedal-label.left { left: 10px; }
-.pedal-label.right { right: 10px; }
-
-.pedal-box {
-  padding: 6px 8px;
-  text-align: center;
-}
-
-.pedal-box .v {
-  font-size: 20px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.pedal-box .l {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  opacity: 0.55;
-}
+@keyframes revUp { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes revRight { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes photoIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

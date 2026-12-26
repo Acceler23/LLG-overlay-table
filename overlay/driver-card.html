@@ -6,32 +6,34 @@
   <link rel="stylesheet" href="driver-card.css" />
 </head>
 <body>
+  <!-- Driver card 2027 (600 x 191 px, mais a foto saindo para cima). Camadas:
+       esquerda (posicao) e faixa de cima na cor da classe (cinza com uma classe
+       so), centro azul com a ponta da seta, faixa de baixo na cor da equipe
+       (branca sem equipe) e, embaixo, a barra de informacoes ou dos pedais.
+       A entrada (driver-card.js, playIntro) monta as partes nessa ordem. -->
   <div id="card" class="hidden">
-    <!-- coluna da esquerda: posicao em cima, logo da equipe embaixo (na cor da equipe) -->
-    <div class="pos-col">
-      <div class="pos-box">
-        <span class="pos-num" id="posClass">—</span>
-        <span class="pos-overall" id="posOverall">—</span>
-      </div>
-      <div class="logo-box" id="logoBox"><img class="team-logo" id="bgLogo" alt="" /></div>
-    </div>
-    <div class="main">
-      <div class="class-bar" id="classBar">
-        <span class="class-name" id="className"></span>
-      </div>
+    <div class="part p-left" id="pLeft"><div class="pos sk" id="posNum">—</div></div>
+    <div class="part p-top" id="pTop"><span class="class-name sk" id="className"></span></div>
+    <div class="part p-blue" id="pBlue">
       <div class="identity">
-        <div class="num" id="raceNum"></div>
-        <div class="names">
-          <div class="driver" id="driverName"></div>
-          <div class="team" id="teamName"></div>
+        <div class="driver"><span class="sk" id="driverName"></span></div>
+        <div class="row2">
+          <img class="row2-logo" id="row2Logo" alt="" />
+          <span class="row2-text sk" id="row2Text"></span>
+          <span class="race-num sk" id="raceNum"></span>
         </div>
       </div>
-      <div class="stats" id="stats"></div>
     </div>
-    <!-- foto do piloto (pasta das fotos, painel), se houver: a direita do nome,
-         saindo do cartao para cima -->
+    <div class="part p-team" id="pTeam">
+      <div class="team-logo-box"><img id="teamLogo" alt="" /></div>
+      <span class="team-text sk" id="teamText"></span>
+    </div>
+    <!-- foto do piloto (pasta das fotos, painel): a direita, saindo do cartao para cima -->
     <div class="photo" id="photoBox"><img id="photo" alt="" /></div>
+    <!-- informacoes (uma por vez, virando como pagina), parciais ou pedais -->
+    <div class="info-clip"><div class="info" id="info"><div class="info-page" id="infoPage"></div></div></div>
   </div>
+
   <script src="shared/demofeed.js"></script>
   <script src="shared/domguard.js"></script>
   <script src="shared/names.js"></script>
@@ -42,6 +44,8 @@
   <script src="shared/framecap.js"></script>
   <script src="shared/display.js"></script>
   <script src="shared/sectors.js"></script>
+  <script src="shared/gaps.js"></script>
+  <script src="shared/battles.js"></script>
   <script src="drivers-config.js"></script>
   <script src="ams2-names.js"></script>
   <script src="lmu-tracks.js"></script>

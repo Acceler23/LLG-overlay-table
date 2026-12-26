@@ -395,10 +395,11 @@
               <h3>Links das overlays</h3>
               <p class="lead">Para montar o OBS à mão ou abrir noutro PC. Ao lado de cada nome, o tamanho recomendado da fonte de navegador (largura×altura, em tela 1080p). A barra vai de ponta a ponta, no pé da tela. Para testar sem jogo, acrescente <b>?demo=1</b> ao link (corrida de exemplo com 22 carros; <b>?demo=1&amp;cars=16</b> para menos carros).</p>
               <div class="row"><span class="lbl">Tabela · 880×1080</span><input id="linkTable" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTable')">Copiar</button></div>
-              <div class="row"><span class="lbl">Driver card · 560×210</span><input id="linkCard" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkCard')">Copiar</button></div>
+              <div class="row"><span class="lbl">Driver card · 600×260</span><input id="linkCard" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkCard')">Copiar</button></div>
               <div class="row"><span class="lbl">Mapa · 420×400</span><input id="linkMap" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkMap')">Copiar</button></div>
               <div class="row"><span class="lbl">Líderes · 1300×130</span><input id="linkLeaders" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkLeaders')">Copiar</button></div>
               <div class="row"><span class="lbl">Barra · 1920×48</span><input id="linkTicker" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkTicker')">Copiar</button></div>
+              <div class="row"><span class="lbl">Relógio da sessão · 260×110</span><input id="linkClock" type="text" readonly onclick="this.select()" /><button class="btn" onclick="copyLink('linkClock')">Copiar</button></div>
               <div class="row"><span class="lbl">Tabela completa · 1920×1080</span><button class="btn" onclick="ir('completa')">Link e opções da tabela completa</button></div>
             </div>
           </div>
@@ -413,6 +414,13 @@
               <div class="row"><span class="lbl">Volume</span><input id="voiceVolume" type="range" min="0" max="100" step="5" onchange="saveVoice()" /><button class="btn" onclick="testVoice()">Testar</button></div>
               <div class="muted" id="voiceStatus"></div>
               <div class="row wrap"><button class="btn" onclick="ir('direcao')">Direção de prova (FCY e Safety Car)</button></div>
+              <h4 style="margin:16px 0 4px">Câmera automática</h4>
+              <p class="lead">Troca a câmera e o carro em foco do LMU deste PC. Não faz nada com o seu carro na pista nem com o replay aberto.</p>
+              <div class="row"><span class="lbl">Modo</span><select id="lmuDirMode" onchange="lmuSaveDirector()"><option value="off">Desligada</option><option value="broadcast">Transmissão · disputas, chegada e classificação</option><option value="raceControl">Direção de prova · amarelas e lentos (swingman)</option></select></div>
+              <div class="row"><span class="lbl">Tempo mínimo em cada disputa (s)</span><input id="lmuDirHold" type="number" min="5" max="10" step="1" onchange="lmuSaveDirector()" /></div>
+              <label class="check row"><input id="lmuDirCameras" type="checkbox" onchange="lmuSaveDirector()" /> Trocar também o tipo de câmera (pista, dashcam, swingman)</label>
+              <div class="muted" id="lmuDirStatus"></div>
+              <div class="muted" id="lmuDirHistory" style="white-space:pre-line;font-size:12px"></div>
               <h3 style="margin-top:22px">Assetto Corsa Competizione</h3>
               <label class="check row"><input id="accStintOn" type="checkbox" onchange="setAccStint()" /> A corrida tem tempo máximo de stint</label>
               <div class="row"><span class="lbl">Limite (minutos)</span><input id="accStintMin" type="number" min="1" max="600" step="1" value="35" onchange="setAccStint()" /></div>
